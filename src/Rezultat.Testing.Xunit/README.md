@@ -33,7 +33,7 @@ public sealed class OrderTests
         Assert.Equal("Ada", name);
 
         var issues = Validation<string, string>.Invalid("bad name").ShouldBeInvalid();
-        Assert.Equal(["bad name"], issues);
+        Assert.Equal("bad name", Assert.Single(issues));
 
         var discount = Maybe<int>.Some(10).ShouldBeSome();
         Assert.Equal(10, discount);
@@ -90,18 +90,20 @@ public sealed class TokenTests
         var refused = Result<int, string>.Error("card 4111").ShouldBeError(includePayload: false);
         Assert.Equal("card 4111", refused);
 
-        var failure = Assert.Throws<Xunit.Sdk.FailException>(
+        var failure = Assert.ThrowsAny<Exception>(
             () => Validation<int, string>.Invalid("secret issue").ShouldBeValid(includePayload: false));
+        Assert.Equal("Xunit.Sdk.FailException", failure.GetType().FullName);
         Assert.DoesNotContain("secret", failure.Message);
 
         var issues = Validation<int, string>.Invalid("bad pin").ShouldBeInvalid(includePayload: false);
-        Assert.Equal(["bad pin"], issues);
+        Assert.Equal("bad pin", Assert.Single(issues));
 
         var pin = Maybe<string>.Some("1234").ShouldBeSome(includePayload: false);
         Assert.Equal("1234", pin);
 
-        var unexpected = Assert.Throws<Xunit.Sdk.FailException>(
+        var unexpected = Assert.ThrowsAny<Exception>(
             () => Maybe<string>.Some("secret pin").ShouldBeNone(includePayload: false));
+        Assert.Equal("Xunit.Sdk.FailException", unexpected.GetType().FullName);
         Assert.Equal("Expected Maybe.None; actual Maybe.Some.", unexpected.Message);
     }
 }
@@ -120,10 +122,19 @@ public sealed class TokenTests
 
 ## xUnit versions
 
-Failures throw `Xunit.Sdk.FailException` from `xunit.v3.assert`, also in xUnit v2 tests. In v2 it is not the
-v2 `Xunit.Sdk.XunitException`, so `Assert.ThrowsAny<XunitException>` from v2 does not catch it; xUnit v2 still
-reports the test as failed, not as a runner error. The helper call and the current lambda stop on failure;
-an outer `Assert.Multiple` may still run its other checks.
+Failures throw `Xunit.Sdk.FailException` from `xunit.v3.assert`, also in xUnit v2 tests. The package brings
+`xunit.v3.assert` only as a runtime assembly, so in a v2 test project the name `Xunit.Sdk.FailException` in your
+code is the v2 type of the same name from `xunit.assert`. Two types with the same name from different assemblies
+are different types: in v2, `Assert.Throws<Xunit.Sdk.FailException>` reports "Exception type was not an exact
+match" and `Assert.ThrowsAny<XunitException>` does not catch the failure either. To check a failure the same way
+in v2 and v3, catch it with `Assert.ThrowsAny<Exception>` and compare the type's full name and the message, as
+the example above does. An uncaught failure is reported as a failed test in both, not as a runner error. The
+helper call and the current lambda stop on failure; an outer `Assert.Multiple` may still run its other checks.
+
+`ShouldBeInvalid` returns an `ImmutableArray<TIssue>`. In xUnit v2, `Assert.Equal` of two `ImmutableArray` values
+with equal items, such as `Assert.Equal(["bad name"], issues)`, can report "Collections differ"; check the items
+instead, for example with `Assert.Single` as above. The examples in this README run unchanged in both qualified
+configurations below.
 
 Qualified with the .NET 10 SDK command line on `net10.0` test projects:
 

@@ -305,10 +305,31 @@ readme_facts() {
     fi
 }
 
+# The same README snippets under xUnit v2 with VSTest; the project keeps its own global.json like XunitV2Consumer.
+readme_facts_v2() {
+    local label="$1" project="$2" snippets="$3" status=0 sdk
+    local report="$qualification/runner-reports/$label" facts total
+    sdk="$(cd "$project" && dotnet --version)"
+    [[ "$sdk" == "$(cd "$root" && dotnet --version)" ]] || { echo "FAIL $(basename "$project") resolves SDK $sdk"; return 1; }
+    build_clean "$project" -p:SnippetDirectory="$snippets"
+    rm -rf "$report"
+    (cd "$project" && dotnet test -c Release --no-build -p:SnippetDirectory="$snippets" \
+        --logger "trx;LogFileName=results.trx" --results-directory "$report") || status=$?
+    facts="$(cat "$snippets"/*.cs | grep -c '\[Fact\]' || true)"
+    total="$({ grep -oE '<Counters [^>]*' "$report/results.trx" 2>/dev/null || true; } | { grep -oE ' (total|passed|failed)="[0-9]+"' || true; } | tr -d ' ' | paste -sd' ' -)"
+    if [[ $status -eq 0 && $facts -gt 0 && "$total" == *"total=\"$facts\""* && "$total" == *"passed=\"$facts\""* ]]; then
+        echo "PASS $label: $facts facts ($total)"
+    else
+        echo "FAIL $label: exit $status, $facts facts, report $total"
+        return 1
+    fi
+}
+
 assertion_readme_examples() {
     local snippets="$qualification/assertion-readme"
     extract_readme_examples "$packages/rezultat.testing.xunit/$RezultatPackageVersion/README.md" "$snippets"
     readme_facts readme "$root/qualification/AssertionReadmeExamples" "$snippets" '*.cs'
+    readme_facts_v2 readme-v2 "$root/qualification/AssertionReadmeExamplesV2" "$snippets"
 }
 
 # Compiles the recipe from the installed package README, never from a checkout copy, so the shipped text is checked.
@@ -342,6 +363,7 @@ assertions() {
         "$artifacts/obj/AssertionConsumer/project.assets.json" \
         "$artifacts/obj/AssertionNullableDisabledConsumer/project.assets.json" \
         "$qualification/assets/XunitV2Consumer/project.assets.json" \
+        "$artifacts/obj/AssertionReadmeExamplesV2/project.assets.json" \
         "$qualification/assets/XunitV3Consumer-4.0.1/project.assets.json" \
         "$qualification/assets/XunitV3Consumer-4.0.2/project.assets.json"
 }
