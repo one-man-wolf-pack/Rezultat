@@ -76,6 +76,13 @@ public sealed class Corpus(OrderService orders)
         }
     }
 
+    public static unsafe void Pointer(delegate*<int, Result<int, string>> save)
+    {
+        /*RZT0001*/
+        save(33);
+        _ = save(34);
+    }
+
     public async Task<Result<int, string>> Kept()
     {
         _ = orders.Save(20);
