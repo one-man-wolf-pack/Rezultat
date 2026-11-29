@@ -312,6 +312,8 @@ public sealed class CarrierIdentityTests {
         descriptor.Id.ShouldBe("RZT0001");
         descriptor.DefaultSeverity.ShouldBe(DiagnosticSeverity.Warning);
         descriptor.IsEnabledByDefault.ShouldBeTrue();
+        descriptor.Category.ShouldBe("Reliability");
+        descriptor.HelpLinkUri.ShouldBe("https://github.com/one-man-wolf-pack/Rezultat/blob/main/src/Rezultat.Analyzers/README.md");
         descriptor.CustomTags.ShouldBeEmpty();
     }
 }
