@@ -88,6 +88,8 @@ ChooseUntypedDefault                   error    CS0411
 MaybeTraverseUntypedDefault            error    CS0411
 ElementAtOrNoneNoIndex                 error    CS1503
 GetOrNoneCSharp12Ambiguity             error    CS0121   12
+GetOrNoneCSharp12StaticAmbiguity       error    CS0121   12
+GetOrNoneCSharp12InterfaceCast         warning  -        12
 MaybeMapNullableSelectorInput          warning  CS8602
 FilterNoNullableNarrowing              warning  CS8602
 ZipMaybeNullableSelectorInput          warning  CS8602
