@@ -69,13 +69,14 @@ public sealed class DiscardedOutcomeAnalyzer : DiagnosticAnalyzer {
         INamedTypeSymbol? valueTask) {
         public void AnalyzeStatement(OperationAnalysisContext context) {
             var expression = ((IExpressionStatementOperation)context.Operation).Operation;
-            if (expression is not (IInvocationOperation or IObjectCreationOperation or IAwaitOperation or IConditionalAccessOperation)) {
-                return;
-            }
-
             var value = expression;
             while (value is IConditionalAccessOperation conditional) {
                 value = conditional.WhenNotNull;
+            }
+
+            // A null-conditional access keeps an assignment an assignment: only a call, `new` or `await` drops its value.
+            if (value is not (IInvocationOperation or IFunctionPointerInvocationOperation or IObjectCreationOperation or IAwaitOperation)) {
+                return;
             }
 
             var type = value.Type as INamedTypeSymbol;

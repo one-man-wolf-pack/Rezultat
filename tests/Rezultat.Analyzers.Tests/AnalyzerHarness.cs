@@ -12,7 +12,7 @@ internal static class AnalyzerHarness {
     private static readonly CSharpParseOptions _parseOptions = new(LanguageVersion.CSharp13);
 
     private static readonly CSharpCompilationOptions _options =
-        new(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable);
+        new(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable, allowUnsafe: true);
 
     public static ImmutableArray<MetadataReference> Framework { get; } =
         [.. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)

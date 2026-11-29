@@ -4,6 +4,7 @@
     <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
     <RezultatConsumerInput>true</RezultatConsumerInput>
     <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
