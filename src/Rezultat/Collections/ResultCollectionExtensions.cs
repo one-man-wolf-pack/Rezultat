@@ -10,6 +10,7 @@ public static class ResultCollectionExtensions {
     /// no partial array is returned. On success returns a new array of the values in source order.
     /// The enumerator is disposed as by <see langword="foreach"/>; exceptions of the source, the selector and
     /// Dispose propagate unchanged.
+    /// An empty result can be an empty array shared with other calls; do not rely on its identity.
     /// </summary>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="source"/> or <paramref name="selector"/> is null, checked in that order before enumeration.
@@ -28,6 +29,7 @@ public static class ResultCollectionExtensions {
     /// enumerating the rest of the sequence or returning a partial array. Otherwise returns a new array of the
     /// values in source order. The enumerator is disposed as by <see langword="foreach"/>; exceptions of the source
     /// and Dispose propagate unchanged.
+    /// An empty result can be an empty array shared with other calls; do not rely on its identity.
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="source"/> is null, checked before enumeration.</exception>
     /// <exception cref="InvalidOperationException">A visited element is an uninitialized Result.</exception>

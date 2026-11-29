@@ -11,6 +11,7 @@ public static class ValidationCollectionExtensions {
     /// no partial array; otherwise returns a new array of the values in source order. The enumerator is disposed as
     /// by <see langword="foreach"/>; exceptions of the source, the selector and Dispose propagate unchanged and
     /// discard the accumulated issues.
+    /// An empty result can be an empty array shared with other calls; do not rely on its identity.
     /// </summary>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="source"/> or <paramref name="selector"/> is null, checked in that order before enumeration.
@@ -32,6 +33,7 @@ public static class ValidationCollectionExtensions {
     /// returns all their issues in element order and no partial array; otherwise returns a new array of the values
     /// in source order. The enumerator is disposed as by <see langword="foreach"/>; exceptions of the source and
     /// Dispose propagate unchanged and discard the accumulated issues.
+    /// An empty result can be an empty array shared with other calls; do not rely on its identity.
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="source"/> is null, checked before enumeration.</exception>
     /// <exception cref="InvalidOperationException">
