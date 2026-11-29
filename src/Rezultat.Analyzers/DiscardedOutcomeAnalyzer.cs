@@ -22,7 +22,8 @@ public sealed class DiscardedOutcomeAnalyzer : DiagnosticAnalyzer {
         isEnabledByDefault: true,
         description: "Reports a Rezultat Result or Validation value, or a Task or ValueTask of one, that C# drops at this "
             + "expression. An explicit discard, return, assignment or argument does not trigger it. The rule does not "
-            + "analyze how a kept outcome is handled later.");
+            + "analyze how a kept outcome is handled later.",
+        helpLinkUri: "https://github.com/one-man-wolf-pack/Rezultat/blob/main/src/Rezultat.Analyzers/README.md");
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [_rule];
 
