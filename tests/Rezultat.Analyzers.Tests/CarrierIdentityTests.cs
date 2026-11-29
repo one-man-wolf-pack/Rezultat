@@ -39,6 +39,62 @@ public sealed class CarrierIdentityTests {
         diagnostics.ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData("Rezultat.Fakes")]
+    [InlineData("RezultatCompat")]
+    public async Task IgnoresCarriersFromAssembliesWithAPrefixedName(string assemblyName) {
+        var homonym = Library(assemblyName, SameNamedCarriers, Framework);
+
+        var diagnostics = await AnalyzeAsync(Compilation(Framework.Add(homonym), (ConsumerPath, SameNamedCalls)));
+
+        diagnostics.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Rezultat.Fakes")]
+    [InlineData("RezultatCompat")]
+    public async Task KeepsCanonicalCarriersNextToAPrefixedAssembly(string assemblyName) {
+        var homonym = Library(assemblyName, """
+            namespace Rezultat
+            {
+                public readonly struct Result<T, TError>
+                {
+                    public static Result<T, TError> Ok(T value) => default;
+                }
+            }
+
+            public static class Fakes
+            {
+                public static Rezultat.Result<int, string> Make() => default;
+            }
+            """, Framework);
+        var producers = Library("Producers", """
+            using Rezultat;
+
+            public static class Orders
+            {
+                public static Result<int, string> Submit() => Result<int, string>.Ok(1);
+            }
+            """, WithCore);
+        var markup = Parse("""
+            public static class Consumer
+            {
+                public static void M()
+                {
+                    Fakes.Make();
+                    [|Orders.Submit()|];
+                    [|Rezultat.Validation<int, string>.Valid(1)|];
+                }
+            }
+            """);
+        var compilation = Compilation(WithCore.Add(producers).Add(homonym), (ConsumerPath, markup.Source));
+        compilation.GetTypesByMetadataName("Rezultat.Result`2").Length.ShouldBe(2);
+
+        var diagnostics = await AnalyzeAsync(compilation);
+
+        AssertReported(diagnostics, ConsumerPath, markup.Spans);
+    }
+
     [Fact]
     public async Task IgnoresSameNamedCarriersDeclaredInTheConsumer() {
         var diagnostics = await AnalyzeAsync(Compilation(
