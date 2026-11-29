@@ -17,16 +17,15 @@ outcome, and the caller handles success, absence or problems with ordinary C#.
 
 `Unit` is the payload of an outcome without a value, such as `Result<Unit, TError>`. The
 [package README](src/Rezultat/README.md) explains this choice in more detail, together with states, defaults and
-`null`, every operation, HTTP and JSON examples and the limits; it is the text shipped inside the package.
+`null`, an operation reference with recipes, guidance on errors and adapters, HTTP and JSON examples and the limits;
+it is the text shipped inside the package.
 
 ## Use the package
 
-The first public stable release is `1.0.0` of the three packages. A version is available only once it is listed on
-the [GitHub releases](https://github.com/one-man-wolf-pack/Rezultat/releases) page and on
-[nuget.org](https://www.nuget.org/packages/Rezultat); before `1.0.0` is listed there, the command below does not
-resolve. Source in this repository does not make a release by itself: release-please sets `version.txt` in its release
-pull request, and [.github/RELEASING.md](.github/RELEASING.md) describes the release steps. Packages built from a
-working tree are candidates and are never issued. With `1.0.0` published:
+Released versions are the ones listed on the [GitHub releases](https://github.com/one-man-wolf-pack/Rezultat/releases)
+page and on [nuget.org](https://www.nuget.org/packages/Rezultat). Source in this repository does not make a release by
+itself: release-please sets `version.txt` in its release pull request, and [.github/RELEASING.md](.github/RELEASING.md)
+describes the release steps. Packages built from a working tree are candidates and are never issued.
 
 ```sh
 dotnet add package Rezultat --version 1.0.0
@@ -59,6 +58,10 @@ Optional packages:
 - `Rezultat.Analyzers` ([README](src/Rezultat.Analyzers/README.md)): the `RZT0001` warning for a discarded `Result`
   or `Validation`, referenced per project with `PrivateAssets="all"`.
 
+This project publishes exactly these three packages. `Rezultat.Collections` and `Rezultat.Linq` are namespaces of the
+`Rezultat` package, not packages; a package ID that merely starts with `Rezultat` is not part of this project for that
+reason.
+
 The package READMEs are the consumer contract; nothing else needs to be checked out to use the packages. Source:
 https://github.com/one-man-wolf-pack/Rezultat. Questions, bug reports and feature requests:
 https://github.com/one-man-wolf-pack/Rezultat/issues.
@@ -73,8 +76,9 @@ and support limits; for `Rezultat.Analyzers` it covers `RZT0001`, its configurat
 reports. It does not cover internal layout, hash codes across processes, performance or unqualified platforms,
 SDKs and IDEs. Correcting behavior that deviates from the documented contract is a fix, not a break.
 
-The assembly version stays `1.0.0.0` for every `1.x` release, so a newer `1.x` binds where an older one was
-referenced; the package and file versions name the release. The promise starts with the first published `1.0.0`;
+The assembly version stays `1.0.0.0` for every `1.x` release as the chosen stable identity of the line; the package
+and file versions name the release. .NET would also load a newer assembly version, and the fixed number does not
+detect an older DLL deployed in place of a newer one. The promise starts with the first published `1.0.0`;
 the earlier private `0.y.z` versions carry none, and their assembly version is the full number, such as `0.8.3.0`.
 
 ## Limits
@@ -83,11 +87,15 @@ the earlier private `0.y.z` versions carry none, and their assembly version is t
   trimmed and Native AOT publication of a package consumer; `just linux` runs the same checks in a local Linux
   ARM64/glibc container. Other platforms and architectures are not qualified here.
 - Source Link and the commit in package metadata are produced only by a release build of an exact commit; ordinary
-  candidate packages name the repository but no commit. Download of the packages, symbols and sources from
-  nuget.org, its symbol server and GitHub is not verified before the release.
-- The reference diamond (two separately packed libraries exchanging carriers in one app) is checked for libraries
-  built against the candidate version; a separate local check runs one built against the private 0.8.0 with the
-  candidate. That check is evidence, not a compatibility promise for `0.y.z`; other version pairs are not covered.
+  candidate packages name the repository but no commit. For `1.0.0`, an isolated restore of the three packages from
+  nuget.org, the symbols of `Rezultat` and `Rezultat.Testing.Xunit` from its symbol server and the authored sources
+  through Source Link were retrieved anonymously after publication and matched the release. That was a separate
+  check after the release on macOS ARM64, not a step of the release workflow; generated sources are not retrievable.
+- The reference diamond (two separately packed libraries exchanging carriers in one app) is checked by `consumers`
+  and the release workflow for libraries built against the candidate version. `just diamond-historical` is a
+  separate local command, not part of `qualify` or the release workflow, that pairs a library built against the
+  private 0.8.0 with the candidate; its result is evidence for that run only, not a compatibility promise for
+  `0.y.z`. Other version pairs are not covered.
 - There is no general zero-allocation claim; `just alloc` measures selected operations in warmed
   Release.
 
@@ -104,7 +112,9 @@ and architecture review, with adoption based on the project's goals and constrai
 
 The consumer READMEs `src/Rezultat/README.md`, `src/Rezultat.Testing.Xunit/README.md` and
 `src/Rezultat.Analyzers/README.md` are packed into the root of their `.nupkg`. Their `csharp` examples, and those of
-this README, are compiled against the built package and run (or checked for the `RZT0001` lines they mark). Tagged
+this README, are compiled against the built package and run (or checked for the `RZT0001` lines they mark). The
+`Rezultat.Testing.Xunit` examples run as the same test sources under xUnit v3 (`qualification/AssertionReadmeExamples`)
+and under xUnit v2 with VSTest (`qualification/AssertionReadmeExamplesV2`). Tagged
 blocks of the core README are compiled from the installed package by their own checking consumers: `csharp shouldly`
 by `qualification/ShouldlyRecipeConsumer` (with Shouldly and xUnit v3, without `Rezultat.Testing.Xunit`),
 `csharp http` by `qualification/HttpReadmeRecipe` (ASP.NET Core shared framework, no host), `csharp json` by
@@ -132,8 +142,8 @@ cache volume), which the lanes reset, and their resolved graphs are inspected.
 ## Prerequisites
 
 - .NET SDK pinned in `global.json`; tests use Microsoft.Testing.Platform mode of `dotnet test`. The xUnit v2
-  consumer `qualification/XunitV2Consumer` has its own `global.json` with the same SDK and VSTest mode; keep the
-  two SDK versions equal.
+  projects `qualification/XunitV2Consumer` and `qualification/AssertionReadmeExamplesV2` have their own
+  `global.json` with the same SDK and VSTest mode; keep the three SDK versions equal.
 - [Just](https://just.systems) for the commands below, plus Git and Bash. The release lane, `publish-local.sh` and
   the release controls also run `unzip`, `xmllint` and `sha256sum` on the host; the controls also need `zip`.
 - For `just publish linux-x64` on Linux, the Native AOT prerequisites (`clang` and `zlib1g-dev` on Ubuntu).

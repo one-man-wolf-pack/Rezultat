@@ -49,12 +49,13 @@ Rezultat.Testing.Xunit
 Rezultat.Analyzers
 ```
 
-nuget.org offers this policy form. Whether it saves with exactly these fields, whether `zadazorg` has the rights
-the push needs and whether the token exchange works are not verified until the first real release. No API key,
-other NuGet profile or organization is needed.
+nuget.org offers this policy form. The `1.0.0` release was pushed through this policy, which confirmed that
+`zadazorg` has the rights the push needs and that the token exchange works. No API key, other NuGet profile or
+organization is needed.
 
 A policy created while the repository is private may start as temporarily active for 7 days; it becomes permanent
-with the first successful publish. Restart its window on nuget.org if it lapses before the first release.
+with its first successful publish, which for this policy was `1.0.0`. Restart the window on nuget.org if a policy
+lapses before its first publish.
 NuGet.org repository-signs the uploaded packages; no author-signing certificate is needed.
 
 ## First stable release, in order
