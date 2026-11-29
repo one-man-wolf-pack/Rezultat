@@ -7,9 +7,11 @@ dependencies beyond the .NET framework; all operations are synchronous.
 
 Contents: [Choose a type](#choose-a-type), [Install](#install), [Quickstart](#quickstart),
 [States, defaults and null](#states-defaults-and-null), [Carriers and composition](#carriers-and-composition),
-[Collection operations](#collection-operations), [Query syntax](#query-syntax), [HTTP responses](#http-responses),
+[Collection operations](#collection-operations), [Query syntax](#query-syntax),
+[Operation reference](#operation-reference), [Recipes](#recipes), [HTTP responses](#http-responses),
 [Presence in JSON fields](#presence-in-json-fields), [Async code](#async-code),
-[Spans and borrowed data](#spans-and-borrowed-data), [Behavior to know](#behavior-to-know),
+[Spans and borrowed data](#spans-and-borrowed-data), [Errors, adapters and extensions](#errors-adapters-and-extensions),
+[Behavior to know](#behavior-to-know),
 [Moving from local outcome types](#moving-from-local-outcome-types), [Limits](#limits),
 [Versions and support](#versions-and-support), [Release notes](#release-notes).
 
@@ -41,6 +43,10 @@ dotnet add package Rezultat
 
 `using Rezultat;` is enough to start. Test assertions for xUnit (`Rezultat.Testing.Xunit`) and a warning for a
 discarded outcome (`Rezultat.Analyzers`) are separate optional packages; this package does not bring them.
+
+This project publishes exactly three packages: `Rezultat`, `Rezultat.Testing.Xunit` and `Rezultat.Analyzers`.
+`Rezultat.Collections` and `Rezultat.Linq` are namespaces inside this package, not packages: they need only a
+`using`. A package ID that merely starts with `Rezultat` is not part of this project for that reason.
 
 ## Quickstart
 
@@ -202,17 +208,7 @@ Console.WriteLine(new[] { "Ada", "Bob" }.FirstOrNone(static name => name.StartsW
 Console.WriteLine(string.Join(",", new[] { "1", "x", "3" }.Choose(TryParse)));
 ```
 
-| Static class | Operations |
-| --- | --- |
-| `Rezultat.ResultExtensions` | `ToMaybe`, `ToValidation` |
-| `Rezultat.ValidationExtensions` | `ToResult` |
-| `Rezultat.MaybeExtensions` | `Traverse` over a `Maybe<T>` |
-| `Rezultat.PresenceExtensions` | `Traverse` over a `Presence<T>` with a Result selector |
-| `Rezultat.Collections.ResultCollectionExtensions` | `Traverse` with a Result selector, `Sequence` |
-| `Rezultat.Collections.MaybeCollectionExtensions` | `FirstOrNone`, `LastOrNone`, `SingleOrNone`, `AtMostOne`, `ElementAtOrNone`, `GetOrNone`, `Traverse` with a Maybe selector, `Sequence`, `Choose` |
-| `Rezultat.Collections.ValidationCollectionExtensions` | `Traverse` with a Validation selector, `Sequence`, `ValidateAll` |
-| `Rezultat.Linq.ResultQueryExtensions` | `Select`, `SelectMany` with a projection |
-| `Rezultat.Linq.MaybeQueryExtensions` | `Select`, `SelectMany` with a projection, `Where` |
+The [operation reference](#operation-reference) lists the static class and namespace of each extension.
 
 ### Ready outcomes and multiplicity
 
@@ -263,6 +259,158 @@ Console.WriteLine(from width in Parse("3") from height in Parse("x") select widt
 
 Console.WriteLine(from found in Find(2) where found > 10 select found + 1);
 Console.WriteLine(from found in Find(1) where found > 10 select found + 1);
+```
+
+## Operation reference
+
+The carriers' own members need only `using Rezultat;`:
+
+| Operation | Carriers | What it does |
+| --- | --- | --- |
+| `Ok`, `Error` | Result | Create a success or a failure |
+| `Some`, `None`, `Maybe.FromNullable` | Maybe | Create; `Some(null)` is present, `FromNullable` turns `null` into None |
+| `Missing`, `Null`, `Value` | Presence | Create a state; `Value(null)` throws |
+| `Valid`, `Invalid`, `InvalidMany` | Validation | Create; `Invalid` keeps one issue, `InvalidMany` a non-empty `ImmutableArray` |
+| `IsInitialized` | Result, Validation | `false` only for `default`; the only branch check that is safe on an uninitialized carrier |
+| `IsSuccess`, `IsSome`, `IsMissing`, `IsNull`, `IsValue`, `IsValid` | their carrier | The current branch, without the payload |
+| `TryGetValue` | all | Extract the payload in one check: `true` for Ok, Some, Value or Valid. Result and Validation also give the error or the issues on `false`. Presence returns the same `false` for Missing and Null; tell them apart with `IsMissing` and `IsNull` or with `Match` |
+| `Match` | all | Call the handler of the current branch and return its result |
+| `Map` | all | Transform the value of Ok, Some, Value or Valid; the other branches are kept |
+| `MapError` | Result | Transform the error and stay an Error; an overload passes a state argument |
+| `MapIssues` | Validation | Transform every issue, keeping their number and order |
+| `AndThen` | all | Run a next step that returns the same carrier, only after Ok, Some, Value or Valid |
+| `Ensure` | Result, Validation | A dependent check: a false predicate turns the value into one error or issue |
+| `Filter` | Maybe | A false predicate turns Some into None |
+| `FilterToMissing`, `FilterToNull` | Presence | A false predicate turns Value into Missing or Null |
+| `Zip` | Result, Maybe, Validation | Combine ready outcomes: Result keeps the first Error, Maybe is None when one is None, Validation takes up to four operands and keeps every issue |
+| `OrElse` | Result, Maybe, Validation | Replace an Error, None or Invalid with the outcome of a fallback; Result and Validation may change the error or issue type |
+| `ValueOr`, `ValueOrElse` | Maybe | The payload of Some, otherwise a fallback value, or the result of a fallback factory that runs only for None |
+| `Inspect`, `InspectError` | Result | Run an action on one branch and return the carrier as it was |
+| `ToResult` | Maybe, Validation | Maybe: None becomes an Error with the given error value. Validation: Invalid becomes an Error with the issue array |
+| `ToResultElse` | Maybe | Like `ToResult`, but the error factory runs only for None |
+| `ToMaybe`, `ToValidation` | Result | An Error becomes None, or Invalid with the error as its one issue |
+| `Traverse` | Maybe, Presence | Run a Result-returning step on the payload and return a `Result` of the carrier |
+
+Every carrier also has equality (`==`, `Equals`) and `ToString`. `Result` has no `ValueOr`; use `Match` or
+`TryGetValue`. `Presence` has no `Zip`. The extensions live in these static classes; the namespace is the import:
+
+| Static class | Operations |
+| --- | --- |
+| `Rezultat.ResultExtensions` | `ToMaybe`, `ToValidation` |
+| `Rezultat.ValidationExtensions` | `ToResult` |
+| `Rezultat.MaybeExtensions` | `Traverse` over a `Maybe<T>` |
+| `Rezultat.PresenceExtensions` | `Traverse` over a `Presence<T>` with a Result selector |
+| `Rezultat.Collections.ResultCollectionExtensions` | `Traverse` with a Result selector, `Sequence` |
+| `Rezultat.Collections.MaybeCollectionExtensions` | `FirstOrNone`, `LastOrNone`, `SingleOrNone`, `AtMostOne`, `ElementAtOrNone`, `GetOrNone`, `Traverse` with a Maybe selector, `Sequence`, `Choose` |
+| `Rezultat.Collections.ValidationCollectionExtensions` | `Traverse` with a Validation selector, `Sequence`, `ValidateAll` |
+| `Rezultat.Linq.ResultQueryExtensions` | `Select`, `SelectMany` with a projection |
+| `Rezultat.Linq.MaybeQueryExtensions` | `Select`, `SelectMany` with a projection, `Where` |
+
+`OrElse`, `ValueOr`, `ValueOrElse`, `ToResultElse` and `MapIssues` at work:
+
+```csharp
+using Rezultat;
+
+Result<int, string> Parse(string text) =>
+    int.TryParse(text, out var value) ? Result<int, string>.Ok(value) : Result<int, string>.Error($"not a number: {text}");
+
+Maybe<string> nickname = Maybe<string>.None;
+Console.WriteLine($"{nickname.ValueOr("guest")} {nickname.ValueOrElse(static () => "generated guest")}");
+Console.WriteLine(nickname.OrElse(static () => Maybe<string>.Some("from profile")));
+Console.WriteLine(nickname.ToResultElse(static () => "nickname is required"));
+
+Result<int, string> limit = Parse("unlimited").OrElse(static error =>
+    error.StartsWith("not a number", StringComparison.Ordinal) ? Result<int, string>.Ok(100) : Result<int, string>.Error(error));
+Console.WriteLine(limit);
+
+Validation<int, AgeIssue> age = Validation<int, string>.Invalid("age is negative").MapIssues(static text => new AgeIssue(text));
+Console.WriteLine(age);
+
+internal sealed record AgeIssue(string Text);
+```
+
+## Recipes
+
+### A shorter name and an early return
+
+The factories cannot infer their type arguments, so an early return names the closed type. A file-level alias
+shortens it; it names one closed type, so a method with another `T` or `TError` needs its own:
+
+```csharp
+using Rezultat;
+using Payment = Rezultat.Result<Receipt, CheckoutError>;
+
+Payment Pay(Result<Order, CheckoutError> loaded)
+{
+    if (!loaded.TryGetValue(out var order, out var error))
+    {
+        return Payment.Error(error);
+    }
+
+    return order.Total > 0 ? Payment.Ok(new Receipt(order.Id)) : Payment.Error(new CheckoutError("the order is empty"));
+}
+
+Console.WriteLine(Pay(Result<Order, CheckoutError>.Ok(new Order(7, 12.5m))));
+Console.WriteLine(Pay(Result<Order, CheckoutError>.Error(new CheckoutError("order 8 not found"))));
+
+internal sealed record Order(int Id, decimal Total);
+
+internal sealed record Receipt(int OrderId);
+
+internal sealed record CheckoutError(string Reason);
+```
+
+### Five or more independent checks
+
+`Validation.Zip` takes up to four operands. Combine more by zipping groups into tuples and then the groups: every
+issue is kept in the order of the inputs, and the constructor runs only when all of them are Valid.
+
+```csharp
+using Rezultat;
+
+Validation<string, string> Required(string value, string field) =>
+    value.Length > 0 ? Validation<string, string>.Valid(value) : Validation<string, string>.Invalid($"{field} is empty");
+
+var contact = Required("Ada", "name").Zip(Required("", "email"), Required("", "phone"), static (name, email, phone) => (name, email, phone));
+var address = Required("", "street").Zip(Required("Paris", "city"), static (street, city) => (street, city));
+var customer = contact.Zip(address, static (c, a) => new Customer(c.name, c.email, c.phone, a.street, a.city));
+
+if (!customer.TryGetValue(out _, out var issues))
+{
+    Console.WriteLine(string.Join("; ", issues));
+}
+
+internal sealed record Customer(string Name, string Email, string Phone, string Street, string City);
+```
+
+This prints `email is empty; phone is empty; street is empty`.
+
+### Translating an error between layers
+
+When a lower step has another error type, translate its error where the meaning changes. `MapError` stays on the
+failure branch; with `await`, apply it to the awaited outcome before the early return:
+
+```csharp
+using Rezultat;
+
+Result<int, ParseError> ParsePort(string text) =>
+    int.TryParse(text, out var port) && port is > 0 and <= 65535
+        ? Result<int, ParseError>.Ok(port)
+        : Result<int, ParseError>.Error(new ParseError(text));
+
+Result<Endpoint, ConfigError> LoadEndpoint(string host, string port) =>
+    ParsePort(port)
+        .MapError(static error => new ConfigError($"port '{error.Input}' is not valid"))
+        .Map(value => new Endpoint(host, value));
+
+Console.WriteLine(LoadEndpoint("example.org", "443"));
+Console.WriteLine(LoadEndpoint("example.org", "http"));
+
+internal sealed record ParseError(string Input);
+
+internal sealed record ConfigError(string Message);
+
+internal sealed record Endpoint(string Host, int Port);
 ```
 
 ## HTTP responses
@@ -477,6 +625,125 @@ or an error. When the slice must outlive the call, choose by who owns the data:
   carrier share it. The owner decides when the buffer goes back.
 - Copy the data (`ToArray`, `ToString`) only when it has to outlive every buffer; that is a choice, not a default.
 
+## Errors, adapters and extensions
+
+These are recommendations, not rules of the package: `Result` accepts any `TError`, and the package defines no
+error base type, error categories or exception policy.
+
+### Choosing `TError`
+
+Choose the simplest error that covers what the caller decides and the facts the operation promises:
+
+| The caller needs | A fitting `TError` | Example |
+| --- | --- | --- |
+| To tell a few reasons apart, without data | An enum or a simple value | `Missing`, `Denied` |
+| The same facts for every failure | One type | `OutOfRange(int Index, int Length)` |
+| Different facts for different reasons | A small family of records | `UnsupportedVersion(Version)`, `ChecksumMismatch(string Expected, string Actual)` |
+| Only an explanation for a person | A `string` | The reason shown to the user |
+
+- When code branches on the reason, give the reason a type, a code or facts; parsing a human message ties the
+  logic to its wording and translation.
+- Between layers, pass the same `TError` when its meaning does not change. Keep the lower error as a cause only
+  when the caller needs it: a public cause makes your API depend on that type. At a change of abstraction,
+  translate it into your own facts with `MapError`.
+- An enum value `0` can be a real reason, and an Error created with `default(TError)` is still an Error. A family
+  of records is not checked for exhaustive handling; decide what an unknown case does.
+- Error equality is the type's own: an `Exception` compares by reference unless its type overrides equality, also
+  inside a record.
+- A large value-type error makes every `Result` larger, also on success, and a large value-type `T` does the same
+  on failure. Measure before choosing a reference type for that reason.
+
+### Adapting a throwing API
+
+Translate only the exceptions that mean an expected failure of the operation you adapt:
+
+```csharp
+using Rezultat;
+
+async Task<Result<string, LoadError>> LoadRequiredAsync(string path, CancellationToken cancellationToken)
+{
+    string text;
+    try
+    {
+        text = await File.ReadAllTextAsync(path, cancellationToken);
+    }
+    catch (FileNotFoundException exception)
+    {
+        return Result<string, LoadError>.Error(new LoadError.Missing(path, exception));
+    }
+    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+    {
+        return Result<string, LoadError>.Error(new LoadError.Unreadable(path, exception));
+    }
+
+    return Result<string, LoadError>.Ok(text.Trim());
+}
+
+static string Describe(Result<string, LoadError> loaded) =>
+    loaded.Match(static text => $"loaded '{text}'", static error => error.GetType().Name);
+
+string existing = Path.GetTempFileName();
+try
+{
+    await File.WriteAllTextAsync(existing, " settings ");
+    Console.WriteLine(Describe(await LoadRequiredAsync(existing, CancellationToken.None)));
+    Console.WriteLine(Describe(await LoadRequiredAsync(existing + ".missing", CancellationToken.None)));
+
+    try
+    {
+        _ = await LoadRequiredAsync(existing, new CancellationToken(canceled: true));
+        Console.WriteLine("not cancelled");
+    }
+    catch (OperationCanceledException)
+    {
+        Console.WriteLine("cancellation stays an exception");
+    }
+}
+finally
+{
+    File.Delete(existing);
+}
+
+internal abstract record LoadError
+{
+    internal sealed record Missing(string Path, FileNotFoundException Cause) : LoadError;
+
+    internal sealed record Unreadable(string Path, Exception Cause) : LoadError;
+}
+```
+
+- Keep the `try` around the call you adapt only. Parse and check the data outside it: a defect there with the
+  same exception type must not become a load error, and an expected parsing failure gets its own `Result`.
+- Catch the exceptions the API documents for the failure you expect, more specific ones first. Catching
+  `Exception` or `SystemException` also catches defects and cancellation.
+- Cancellation stays an `OperationCanceledException`: the catches above do not match it, so it propagates. Do not
+  turn it into an Error.
+- Map the exception in the `catch` body, not in a `when` filter: an exception thrown inside a filter counts as
+  `false` and is lost. Rethrow a caught exception you decide not to translate with `throw;`.
+- A task, a lazy sequence or `Lazy<T>` fails when it runs. The adapter translates such failures only if it awaits
+  or consumes them inside its `try`. Check the adapter's own arguments before the `try`.
+
+### Your own extensions
+
+- Write project operations as ordinary extension methods or static helpers over the public members, such as
+  `TryGetValue`, `Match` and the factories, in a namespace of your own. Take and return the carriers of this
+  package instead of copies of them.
+- A helper that drops a reason or translates an error type defines that policy itself; extension syntax alone
+  does not keep the states, guards or call order of the operations it wraps.
+- An applicable instance member is chosen before an extension of the same name. Two equally applicable imported
+  extensions give CS0121; call the static class by name to choose one.
+- A later version of a package can add an instance member with the name of your extension. When you recompile,
+  the dot call then binds to that member without an error. Where that matters, call your helper as a static method.
+- A type argument that appears only in the return type is not inferred from the variable it is assigned to.
+
+### Callback costs
+
+The operations take ordinary `Func` and `Action` delegates. A lambda that captures locals allocates a closure;
+a `static` lambda cannot capture, but it does not make the payload or your own work free. `MapError` has an
+overload with a state argument, which is evaluated even on success. For several values, resources or `await`,
+`TryGetValue` with ordinary control flow is often clearer and avoids captures. Neither form is always cheaper;
+measure the path that matters to you.
+
 ## Behavior to know
 
 - `Ensure` is a dependent check: it runs only on a valid value and adds one issue. Chained `Ensure` calls stop at
@@ -485,12 +752,16 @@ or an error. When the slice must outlive the call, choose by who owns the data:
   callback reassigns the variable it was called on; a mutable payload object is still shared, not copied.
   `Inspect` takes an `Action`: an `async` lambda becomes `async void`, so await asynchronous observation explicitly.
 - Callbacks are checked for `null` even on the branch that does not invoke them.
+- `Maybe.ToResult(error)` takes the error value itself and never calls it. A lambda or method group passed there
+  becomes the error: with `var` or in a chain the result is a `Result` whose error is a delegate. Use
+  `ToResultElse(factory)` to create the error only for None.
 - `ToValidation` keeps the error as one issue, even when it is a collection. `ToResult` keeps the issue array itself
   and compares it with `ImmutableArray` equality, so `ToResult` followed by `ToValidation` is not a round trip.
 - `Presence.Traverse` and `Presence.Map` reject a `null` result instead of turning it into Null or Missing.
 
 - Result and Maybe `Traverse` stop at the first failure; Validation `Traverse` visits every element and
-  accumulates the issues. All three enumerate the source once and return a new array. `Choose` is lazy.
+  accumulates the issues. All three enumerate the source once. A non-empty result is a new array; an empty one
+  can be an empty array shared with other calls, so do not rely on its identity. `Choose` is lazy.
 - A `Traverse` selector whose carrier type cannot be inferred, such as `null`, `default` or a throwing
   lambda with explicit type arguments, is ambiguous between the Result and Validation overloads. Use a typed
   selector or call the static class directly.
@@ -503,10 +774,21 @@ or an error. When the slice must outlive the call, choose by who owns the data:
   Presence have no query syntax. Queries run immediately and are not enumerable.
 - The compiler may not report nullable warnings inside query expressions as it does for lambdas; handle nullable
   values explicitly. If another imported query provider makes a call ambiguous, call the static class directly.
-- For a type implementing both dictionary interfaces, `GetOrNone` prefers the `IReadOnlyDictionary` overload;
-  callers compiled with C# 12 or earlier may get an ambiguity error instead.
+- For a type implementing both dictionary interfaces, which includes `Dictionary`, `ConcurrentDictionary`,
+  `SortedDictionary` and the immutable and frozen dictionaries, `GetOrNone` uses the `IReadOnlyDictionary`
+  overload. With `LangVersion` 12 or earlier such a call is ambiguous (CS0121), also through the static class;
+  cast the receiver to one interface, such as `((IReadOnlyDictionary<string, int>)ages).GetOrNone("Ada")`.
 - All operations are synchronous; there are no overloads for `Task` or `ValueTask` callbacks. See
   [Async code](#async-code).
+- The carriers are immutable values of several fields, not atomic slots. Reading and writing one shared field or
+  array element from several threads without synchronization can observe a mix of two values, such as a success
+  without its value. Synchronize that access, or publish a fully created value through a reference, for example a
+  class holding it, with ordinary synchronization of that reference. Reading stable copies concurrently does not
+  make the payload itself thread-safe.
+- The carriers have no serialized form. Without a converter of your own, a serializer such as System.Text.Json
+  can write only their state flags and read back a `default` carrier, losing the payload; this is not a round
+  trip. Map the outcome to a DTO or write an explicit converter, such as the
+  [Presence recipe](#presence-in-json-fields).
 - This package contains no test assertion helpers and no analyzer; for tests see "Assertions in tests" below.
 
 ## Moving from local outcome types
@@ -727,9 +1009,10 @@ public sealed class RezultatShouldlyRecipeTests
 - There is no general zero-allocation or zero-overhead promise. Delegates, captured variables, issue arrays and
   large value payloads have their usual cost; measure the paths that matter to you.
 - Two libraries packed separately and referencing this package exchange its `Result` and `Validation` values
-  directly in one application. Qualification checks this with both libraries built against this version. A separate
-  check runs one of them built against the private 0.8.0 with this version; it is not a compatibility promise for
-  `0.y.z`. Other version pairs are not covered.
+  directly in one application. Release qualification checks this with both libraries built against this version.
+  A separate local development check, not part of release qualification, pairs a library built against the
+  private 0.8.0 with a candidate of this line; it is not evidence for the released package and not a
+  compatibility promise for `0.y.z`. Other version pairs are not covered.
 - A copy of the package loaded into another `AssemblyLoadContext` defines different types; sharing a carrier needs
   the same loaded assembly.
 
@@ -741,8 +1024,10 @@ minor releases, and an incompatible change of the public contract a new major ve
 source and binary API with its nullable annotations and the behavior this README documents: states, defaults and
 `null`, guards, evaluation, failures, dependencies and the limits above. It does not cover internal layout, hash
 codes across processes, performance or unqualified platforms. Correcting behavior that deviates from this README is
-a fix, not a break. The assembly version stays `1.0.0.0` for every `1.x` release, so a newer `1.x` binds where an
-older one was referenced. The earlier private `0.y.z` versions carry no compatibility promise; their assembly version
+a fix, not a break. The assembly version stays `1.0.0.0` for every `1.x` release as the chosen stable identity of
+the line; package and file versions name the release. .NET would also load a newer assembly version, and the
+fixed number does not detect an older DLL deployed in place of a newer one: that fails only when a missing
+member is used. The earlier private `0.y.z` versions carry no compatibility promise; their assembly version
 is the full number, such as `0.8.3.0`.
 
 Source: https://github.com/one-man-wolf-pack/Rezultat. Questions, bug reports and feature requests:

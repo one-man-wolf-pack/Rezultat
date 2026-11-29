@@ -222,7 +222,8 @@ public static class MaybeCollectionExtensions {
     /// <summary>
     /// Calls TryGetValue once; its <see langword="false"/> is None regardless of the out value, and a found
     /// <see langword="null"/> is Some. Preferred over the <see cref="IDictionary{TKey, TValue}"/> overload when both
-    /// apply; callers compiled with C# 12 or earlier may get an ambiguity error for types implementing both.
+    /// apply. With C# 12 or earlier a receiver whose type implements both, such as
+    /// <see cref="Dictionary{TKey, TValue}"/>, is ambiguous, also in a static call; cast it to one interface.
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
     [OverloadResolutionPriority(1)]
@@ -247,6 +248,7 @@ public static class MaybeCollectionExtensions {
     /// a new array of the payloads in source order, including <see langword="null"/> ones.
     /// The enumerator is disposed as by <see langword="foreach"/>; exceptions of the source, the selector and
     /// Dispose propagate unchanged.
+    /// An empty result can be an empty array shared with other calls; do not rely on its identity.
     /// </summary>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="source"/> or <paramref name="selector"/> is null, checked in that order before enumeration.
@@ -273,6 +275,7 @@ public static class MaybeCollectionExtensions {
     /// <c>default</c> element, returning None without a partial array. Otherwise returns Some with a new array of the
     /// payloads in source order, including <see langword="null"/> ones. The enumerator is disposed as by
     /// <see langword="foreach"/>; exceptions of the source and Dispose propagate unchanged.
+    /// An empty result can be an empty array shared with other calls; do not rely on its identity.
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="source"/> is null, checked before enumeration.</exception>
     public static Maybe<T[]> Sequence<T>(this IEnumerable<Maybe<T>> source) {
