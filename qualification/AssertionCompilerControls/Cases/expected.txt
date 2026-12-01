@@ -1,3 +1,4 @@
+# Every listed diagnostic is marked `// expect: CODE[,CODE]` on its intended line of Cases/<case>.cs; `-` means none.
 # case                        kind     diagnostics  [langversion]
 NullableOkPayload             warning  CS8602
 NullableErrorPayload          warning  CS8602

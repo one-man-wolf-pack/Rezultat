@@ -2,5 +2,5 @@ using Rezultat;
 
 internal static class Case
 {
-    internal static object Observe(Result<int, string> result) => from value in result select value + 1;
+    internal static object Observe(Result<int, string> result) => from value in result select value + 1; // expect: CS1936
 }

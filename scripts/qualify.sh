@@ -100,28 +100,99 @@ dotnet_clean() {
     fi
 }
 
+# Joins line- or comma-separated items into one sorted, de-duplicated comma list; empty input gives "".
+sorted_list() {
+    tr ',' '\n' | { grep -v '^$' || true; } | sort -u | paste -sd, -
+}
+
+# Builds one control and compares where its diagnostics of the kind land with the `// expect: CODE[,CODE]` markers
+# on the intended lines of Cases/<name>.cs. Each item is <line>:<code>; a diagnostic outside the case file is
+# elsewhere(<location>):<code>. Errors of any code count, so a build that fails for another reason does not pass.
+# A missing diagnostic is an ordinary empty actual set, not an aborted run. Sets control_expected, control_actual,
+# control_missing, control_unexpected and control_report, and control_built once the compiler ran; returns 1 unless
+# the outcome is exactly the expected one.
+control_outcome() {
+    local project="$1" name="$2" kind="$3" codes="$4" language="$5"
+    local source="$(dirname "$project")/Cases/$name.cs" output status=0 marked code_pattern=CS
+    control_expected="" control_actual="" control_missing="" control_unexpected="" control_report="" control_built=0
+    [[ -s "$source" ]] || { control_report="no readable fixture $source"; return 1; }
+    control_expected="$({ grep -n '// expect: ' "$source" || true; } \
+        | sed -E 's#^([0-9]+):.*// expect: ([A-Z0-9,]+).*#\1 \2#' \
+        | awk '{ n = split($2, c, ","); for (i = 1; i <= n; i++) print $1 ":" c[i] }' | sorted_list)"
+    # `-` in the manifest expects no diagnostic of the kind; it keeps the language column in place.
+    [[ "$codes" == - ]] && codes=""
+    marked="$(tr ',' '\n' <<<"$control_expected" | sed 's/^[0-9]*://' | sorted_list)"
+    [[ "$marked" == "$(sorted_list <<<"$codes")" ]] \
+        || { control_report="manifest expects '${codes:-none}', fixture markers give '${marked:-none}'"; return 1; }
+    [[ "$kind" == error ]] && code_pattern='[A-Z]+'
+    output="$(dotnet build "$project" --no-restore --no-incremental -c Release -p:Case="$name" \
+        ${language:+-p:LangVersion="$language"} </dev/null 2>&1)" || status=$?
+    control_built=1
+    control_actual="$(sed -nE \
+        -e "s#^(.*)\(([0-9]+),[0-9]+(,[0-9]+,[0-9]+)?\): $kind ($code_pattern[0-9]+): .*#\1|\2|\4#p" \
+        -e "t" -e "s#^(.*): $kind ($code_pattern[0-9]+): .*#\1||\2#p" <<<"$output" \
+        | awk -F'|' -v source="$source" '{
+            if ($1 == source && $2 != "") print $2 ":" $3; else print "elsewhere(" $1 ($2 == "" ? "" : ":" $2) "):" $3
+        }' | sorted_list)"
+    control_missing="$(comm -23 <(tr ',' '\n' <<<"$control_expected") <(tr ',' '\n' <<<"$control_actual") | sorted_list)"
+    control_unexpected="$(comm -13 <(tr ',' '\n' <<<"$control_expected") <(tr ',' '\n' <<<"$control_actual") | sorted_list)"
+    control_report="exit $status; $({ grep -E ": (error|warning) [A-Z]+[0-9]+" <<<"$output" || true; } | sort -u)"
+    [[ -z "$control_missing" && -z "$control_unexpected" ]] || return 1
+    [[ "$kind" == error && $status -ne 0 ]] || [[ "$kind" == warning && $status -eq 0 ]]
+}
+
+# Reads a manifest of `name kind codes [columns...]` rows, failing visibly when it is unreadable or has no rows.
+control_manifest() {
+    local manifest="$1"
+    [[ -r "$manifest" ]] || { echo "FAIL compiler controls: manifest $manifest is missing or unreadable"; return 1; }
+    manifest_rows="$({ grep -vE '^[[:space:]]*(#|$)' "$manifest" || true; })"
+    [[ -n "$manifest_rows" ]] || { echo "FAIL compiler controls: manifest $manifest has no cases"; return 1; }
+}
+
+# Runs every control of Cases/expected.txt. An optional witness manifest lists deliberately wrong controls, each with
+# the exact missing and unexpected items its rejection must report (`-` for none); they keep the check itself honest.
 compiler_controls() {
-    local project="$root/qualification/$1/$1.csproj"
-    local failures=0 name kind expected language output status actual
-    dotnet restore "$project" >/dev/null
-    while read -r name kind expected language; do
-        [[ -z "$name" || "$name" == \#* ]] && continue
-        # `-` expects no diagnostic of the kind; it keeps the language column in place.
-        [[ "$expected" == - ]] && expected=""
-        status=0
-        output="$(dotnet build "$project" --no-restore --no-incremental -c Release -p:Case="$name" \
-            ${language:+-p:LangVersion="$language"} </dev/null 2>&1)" || status=$?
-        actual="$({ grep -oE "$kind CS[0-9]+" <<<"$output" || true; } | awk '{print $2}' | sort -u | paste -sd, -)"
-        expected="$(tr ',' '\n' <<<"$expected" | sort -u | paste -sd, -)"
-        if [[ "$actual" == "$expected" ]] && { [[ "$kind" == error && $status -ne 0 ]] || [[ "$kind" == warning && $status -eq 0 ]]; }; then
-            echo "PASS $name: $kind ${actual:-none}${language:+ (C# $language)}"
+    local project="$root/qualification/$1/$1.csproj" witnesses="${2:-}"
+    local cases="$root/qualification/$1/Cases" failures=0 count=0 witnessed=0 name kind codes language missing unexpected output
+    local manifest_rows control_expected control_actual control_missing control_unexpected control_report control_built
+    output="$(dotnet restore "$project" 2>&1)" || { echo "$output"; echo "FAIL $1: restore"; return 1; }
+    control_manifest "$cases/expected.txt" || return 1
+    while read -r name kind codes language; do
+        count=$((count + 1))
+        if control_outcome "$project" "$name" "$kind" "$codes" "$language"; then
+            echo "PASS $name: $kind ${control_actual:-none}${language:+ (C# $language)}"
+        elif [[ $control_built -eq 0 ]]; then
+            echo "FAIL $name: expected $kind ${codes}; $control_report"
+            failures=$((failures + 1))
         else
-            echo "FAIL $name: expected $kind ${expected:-none} (exit $status), got '${actual}'"
-            grep -E "(error|warning) CS[0-9]+" <<<"$output" | sort -u || true
+            echo "FAIL $name: expected $kind ${control_expected:-none}, actual ${control_actual:-none}${language:+ (C# $language)}"
+            echo "  missing: ${control_missing:-none}; unexpected: ${control_unexpected:-none}"
+            echo "  $control_report"
             failures=$((failures + 1))
         fi
-    done <"$(dirname "$project")/Cases/expected.txt"
-    return "$failures"
+    done <<<"$manifest_rows"
+    if [[ -n "$witnesses" ]]; then
+        control_manifest "$cases/$witnesses" || return 1
+        while read -r name kind codes missing unexpected; do
+            witnessed=$((witnessed + 1))
+            [[ "$missing" == - ]] && missing=""
+            [[ "$unexpected" == - ]] && unexpected=""
+            if ! control_outcome "$project" "$name" "$kind" "$codes" "" && [[ $control_built -eq 1 ]] \
+                && [[ "$control_missing" == "$missing" && "$control_unexpected" == "$unexpected" ]]; then
+                echo "PASS witness $name: rejected, missing ${missing:-none}, unexpected ${unexpected:-none}"
+            else
+                echo "FAIL witness $name: expected rejection with missing ${missing:-none}, unexpected ${unexpected:-none};" \
+                    "got missing ${control_missing:-none}, unexpected ${control_unexpected:-none}"
+                echo "  $control_report"
+                failures=$((failures + 1))
+            fi
+        done <<<"$manifest_rows"
+    fi
+    if [[ $failures -ne 0 ]]; then
+        echo "FAIL $1: $failures of $count compiler controls and $witnessed witnesses failed"
+        return 1
+    fi
+    echo "PASS $1: $count compiler controls, $witnessed witnesses"
 }
 
 extract_readme_examples() {
@@ -175,7 +246,7 @@ consumers() {
     dotnet run --project "$root/qualification/PackageConsumer" -c Release --no-build
     build_clean "$root/qualification/NullableDisabledConsumer"
     dotnet run --project "$root/qualification/NullableDisabledConsumer" -c Release --no-build
-    compiler_controls CompilerControls
+    compiler_controls CompilerControls witnesses.txt
     readme_examples
     shouldly_recipe
     readme_recipe HttpReadmeRecipe httprecipe
