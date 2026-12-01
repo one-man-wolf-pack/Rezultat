@@ -361,13 +361,20 @@ xunit_v2_pair() {
 
 readme_facts() {
     local label="$1" project="$2" snippets="$3" pattern="$4" status=0
-    local report="$qualification/runner-reports/$label" facts total
+    local report="$qualification/runner-reports/$label" readme_count facts total
+    # Without README facts the project's own facts could still make the counts agree.
+    compgen -G "$snippets/$pattern" >/dev/null || { echo "FAIL $label: no README input $snippets/$pattern"; return 1; }
+    readme_count="$(cat "$snippets"/$pattern | grep -c '\[Fact\]' || true)"
+    [[ $readme_count -gt 0 ]] \
+        || { echo "FAIL $label: expected at least 1 README fact in $snippets/$pattern, found $readme_count"; return 1; }
     build_clean "$project" -p:SnippetDirectory="$snippets"
     rm -rf "$report"
     dotnet test --project "$project" -c Release --no-build --results-directory "$report" \
         --report-xunit-xml --report-xunit-xml-filename results.xml || status=$?
     facts="$({ cat "$snippets"/$pattern; find "$project" -maxdepth 1 -name '*.cs' -exec cat {} +; } | grep -c '\[Fact\]' || true)"
-    total="$(grep -oE '<assembly [^>]*' "$report/results.xml" | grep -oE ' (total|passed|failed|errors)="[0-9]+"' | tr -d ' ' | paste -sd' ' -)"
+    total="missing $report/results.xml"
+    [[ -r "$report/results.xml" ]] && total="$({ grep -oE '<assembly [^>]*' "$report/results.xml" || true; } \
+        | { grep -oE ' (total|passed|failed|errors)="[0-9]+"' || true; } | tr -d ' ' | paste -sd' ' -)"
     if [[ $status -eq 0 && $facts -gt 0 && "$total" == *"total=\"$facts\""* && "$total" == *"passed=\"$facts\""* ]]; then
         echo "PASS $label: $facts facts ($total)"
     else
@@ -382,12 +389,15 @@ readme_facts_v2() {
     local report="$qualification/runner-reports/$label" facts total
     sdk="$(cd "$project" && dotnet --version)"
     [[ "$sdk" == "$(cd "$root" && dotnet --version)" ]] || { echo "FAIL $(basename "$project") resolves SDK $sdk"; return 1; }
+    compgen -G "$snippets/*.cs" >/dev/null || { echo "FAIL $label: no README input $snippets/*.cs"; return 1; }
     build_clean "$project" -p:SnippetDirectory="$snippets"
     rm -rf "$report"
     (cd "$project" && dotnet test -c Release --no-build -p:SnippetDirectory="$snippets" \
         --logger "trx;LogFileName=results.trx" --results-directory "$report") || status=$?
     facts="$(cat "$snippets"/*.cs | grep -c '\[Fact\]' || true)"
-    total="$({ grep -oE '<Counters [^>]*' "$report/results.trx" 2>/dev/null || true; } | { grep -oE ' (total|passed|failed)="[0-9]+"' || true; } | tr -d ' ' | paste -sd' ' -)"
+    total="missing $report/results.trx"
+    [[ -r "$report/results.trx" ]] && total="$({ grep -oE '<Counters [^>]*' "$report/results.trx" || true; } \
+        | { grep -oE ' (total|passed|failed)="[0-9]+"' || true; } | tr -d ' ' | paste -sd' ' -)"
     if [[ $status -eq 0 && $facts -gt 0 && "$total" == *"total=\"$facts\""* && "$total" == *"passed=\"$facts\""* ]]; then
         echo "PASS $label: $facts facts ($total)"
     else
@@ -407,7 +417,6 @@ assertion_readme_examples() {
 shouldly_recipe() {
     local snippets="$qualification/shouldly-readme"
     extract_readme_examples "$packages/rezultat/$RezultatPackageVersion/README.md" "$snippets"
-    compgen -G "$snippets/*.shouldly" >/dev/null || { echo "FAIL packaged Rezultat README has no Shouldly recipe"; return 1; }
     mkdir -p "$qualification/runner-reports"
     readme_facts shouldly-recipe "$root/qualification/ShouldlyRecipeConsumer" "$snippets" '*.shouldly'
 }
