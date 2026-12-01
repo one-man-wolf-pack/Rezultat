@@ -1,0 +1,6 @@
+# Deliberately wrong controls: each must be rejected with exactly these missing and unexpected <line>:<code> items.
+# case                        kind   diagnostics  missing   unexpected
+# The marked diagnostic disappeared: the marked expression now compiles.
+WitnessDisappearedDiagnostic  error  CS0029       5:CS0029  -
+# The same code is reported, but on a neighboring line rather than the marked expression.
+WitnessWrongLocation          error  CS0029       5:CS0029  7:CS0029

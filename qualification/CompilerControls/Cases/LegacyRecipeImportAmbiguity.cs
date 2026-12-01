@@ -3,7 +3,7 @@ using Recipes;
 
 internal static class Case
 {
-    internal static object Observe(Result<int, string> result) => result.ToValidation();
+    internal static object Observe(Result<int, string> result) => result.ToValidation(); // expect: CS0121
 }
 
 namespace Recipes

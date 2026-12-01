@@ -1,4 +1,4 @@
-using Xunit;
+using Xunit; // expect: CS0246
 
 internal static class Case
 {

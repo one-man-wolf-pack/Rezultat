@@ -5,7 +5,7 @@ using Recipes;
 internal static class Case
 {
     internal static object Observe(Result<int, string> result) =>
-        result.Select(static value => value + 1);
+        result.Select(static value => value + 1); // expect: CS0121
 }
 
 namespace Recipes
