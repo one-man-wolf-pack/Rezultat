@@ -8,7 +8,7 @@ public static class MaybeValues {
     public static Arbitrary<Maybe<string?>> NullableStrings() =>
         Gen.OneOf(
                 Gen.Constant(Maybe<string?>.None),
-                ArbMap.Default.GeneratorFor<string?>().Select(Maybe<string?>.Some))
+                NullableStringDomain.Generator.Select(Maybe<string?>.Some))
             .ToArbitrary();
 
     public static Arbitrary<Maybe<int>> SmallInts() =>
@@ -48,14 +48,7 @@ public sealed class MaybePropertyTests {
     }
 
     [Property]
-    public bool Some_round_trips_through_observation(string? value) {
-        var maybe = Maybe<string?>.Some(value);
-
-        return maybe.IsSome
-            && maybe.TryGetValue(out string? observed) && observed == value
-            && maybe.ValueOr("fallback") == value
-            && maybe.Match(v => v == value, () => false);
-    }
+    public Property Some_round_trips_through_observation() => Prop.ForAll(NullableStringDomain.Arbitrary, SomeRoundTrips);
 
     [Property]
     public bool Observations_agree_on_alternative(Maybe<int> maybe, int fallback) {
@@ -68,10 +61,47 @@ public sealed class MaybePropertyTests {
     }
 
     [Property]
-    public bool FromNullable_matches_presence_of_reference(string? value) =>
-        Maybe.FromNullable(value) == (value is null ? Maybe<string>.None : Maybe<string>.Some(value));
+    public Property FromNullable_matches_presence_of_reference() => Prop.ForAll(NullableStringDomain.Arbitrary, FromNullableMatchesReference);
 
     [Property]
     public bool FromNullable_matches_presence_of_value(int? value) =>
         Maybe.FromNullable(value) == (value.HasValue ? Maybe<int>.Some(value.Value) : Maybe<int>.None);
+
+    public static TheoryData<Maybe<string?>, Maybe<string?>, bool> NullPayloadPairs => new() {
+        { Maybe<string?>.Some(null), Maybe<string?>.Some(null), true },
+        { Maybe<string?>.Some(null), Maybe<string?>.None, false },
+        { Maybe<string?>.Some(null), Maybe<string?>.Some(""), false },
+        { Maybe<string?>.Some(""), Maybe<string?>.Some(null), false },
+    };
+
+    [Theory]
+    [MemberData(nameof(NullPayloadPairs))]
+    public void Equality_laws_hold_for_null_payloads(Maybe<string?> left, Maybe<string?> right, bool equal) {
+        Equality_is_reflexive(left).ShouldBeTrue();
+        Equality_is_reflexive(right).ShouldBeTrue();
+        Equality_forms_agree_and_are_symmetric(left, right).ShouldBeTrue();
+        left.Equals(right).ShouldBe(equal);
+        if (equal) {
+            left.GetHashCode().ShouldBe(right.GetHashCode());
+        }
+    }
+
+    [Fact]
+    public void Null_payload_round_trips_and_FromNullable_maps_null_to_None() {
+        SomeRoundTrips(null).ShouldBeTrue();
+        FromNullableMatchesReference(null).ShouldBeTrue();
+        Maybe.FromNullable((string?)null).ShouldBe(Maybe<string>.None);
+    }
+
+    private static bool SomeRoundTrips(string? value) {
+        var maybe = Maybe<string?>.Some(value);
+
+        return maybe.IsSome
+            && maybe.TryGetValue(out string? observed) && observed == value
+            && maybe.ValueOr("fallback") == value
+            && maybe.Match(v => v == value, () => false);
+    }
+
+    private static bool FromNullableMatchesReference(string? value) =>
+        Maybe.FromNullable(value) == (value is null ? Maybe<string>.None : Maybe<string>.Some(value));
 }
