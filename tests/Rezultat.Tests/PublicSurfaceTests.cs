@@ -5,6 +5,9 @@ using Rezultat.Linq;
 
 namespace Rezultat.Tests;
 
+// Member signatures are owned by src/Rezultat/PublicAPI.*.txt, which the build enforces. These tests keep only the
+// exported-type set and the metadata that inventory does not record: static/readonly shape, interfaces,
+// constructors, generic constraints, nullable flags and attributes, and overload priority.
 public sealed class PublicSurfaceTests {
     private const BindingFlags DeclaredPublic =
         BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
@@ -23,35 +26,7 @@ public sealed class PublicSurfaceTests {
     }
 
     [Fact]
-    public void Result_declares_only_rfc_members() {
-        string[] expected =
-        [
-            "Boolean Equals(Rezultat.Result`2[T,TError])",
-            "Boolean Equals(System.Object)",
-            "Boolean IsInitialized",
-            "Boolean IsSuccess",
-            "Boolean TryGetValue(T ByRef, TError ByRef)",
-            "Boolean get_IsInitialized()",
-            "Boolean get_IsSuccess()",
-            "Boolean op_Equality(Rezultat.Result`2[T,TError], Rezultat.Result`2[T,TError])",
-            "Boolean op_Inequality(Rezultat.Result`2[T,TError], Rezultat.Result`2[T,TError])",
-            "Int32 GetHashCode()",
-            "Rezultat.Result`2[T,TError] Ensure(System.Func`2[T,System.Boolean], System.Func`2[T,TError])",
-            "Rezultat.Result`2[T,TError] Error(TError)",
-            "Rezultat.Result`2[T,TError] Inspect(System.Action`1[T])",
-            "Rezultat.Result`2[T,TError] InspectError(System.Action`1[TError])",
-            "Rezultat.Result`2[T,TError] Ok(T)",
-            "Rezultat.Result`2[T,TNewError] MapError[TNewError,TState](TState, System.Func`3[TError,TState,TNewError])",
-            "Rezultat.Result`2[T,TNewError] MapError[TNewError](System.Func`2[TError,TNewError])",
-            "Rezultat.Result`2[T,TNewError] OrElse[TNewError](System.Func`2[TError,Rezultat.Result`2[T,TNewError]])",
-            "Rezultat.Result`2[TResult,TError] AndThen[TResult](System.Func`2[T,Rezultat.Result`2[TResult,TError]])",
-            "Rezultat.Result`2[TResult,TError] Map[TResult](System.Func`2[T,TResult])",
-            "Rezultat.Result`2[TResult,TError] Zip[TOther,TResult](Rezultat.Result`2[TOther,TError], System.Func`3[T,TOther,TResult])",
-            "System.String ToString()",
-            "TResult Match[TResult](System.Func`2[T,TResult], System.Func`2[TError,TResult])",
-        ];
-
-        DeclaredMembers(typeof(Result<,>)).ShouldBe(expected);
+    public void Result_is_a_read_only_equatable_struct_with_unconstrained_methods() {
         foreach (var argument in typeof(Result<,>).GetMethods(DeclaredPublic).SelectMany(method => method.GetGenericArguments())) {
             argument.GenericParameterAttributes.ShouldBe(GenericParameterAttributes.None);
         }
@@ -61,63 +36,49 @@ public sealed class PublicSurfaceTests {
     }
 
     [Fact]
-    public void ResultExtensions_is_static_and_declares_only_unconstrained_ToMaybe_and_ToValidation() {
+    public void ResultExtensions_is_static_with_unconstrained_extensions_and_nullable_ToValidation() {
         var type = typeof(ResultExtensions);
 
         (type.IsAbstract && type.IsSealed).ShouldBeTrue();
-        DeclaredMembers(type).ShouldBe([
-                "Rezultat.Maybe`1[T] ToMaybe[T,TError](Rezultat.Result`2[T,TError])",
-                "Rezultat.Validation`2[T,TError] ToValidation[T,TError](Rezultat.Result`2[T,TError])",
-            ]);
         AssertUnconstrainedExtensions(type);
         AssertNullableConstraints(type.GetMethod(nameof(ResultExtensions.ToValidation))!, MaybeNullable, MaybeNullable);
     }
 
     [Fact]
-    public void ValidationExtensions_is_root_static_and_declares_only_unconstrained_ToResult() {
+    public void ValidationExtensions_is_root_static_with_unconstrained_nullable_ToResult() {
         var type = typeof(ValidationExtensions);
 
         type.Namespace.ShouldBe("Rezultat");
         (type.IsAbstract && type.IsSealed).ShouldBeTrue();
-        DeclaredMembers(type).ShouldBe(["Rezultat.Result`2[T,System.Collections.Immutable.ImmutableArray`1[TIssue]] ToResult[T,TIssue](Rezultat.Validation`2[T,TIssue])"]);
         AssertUnconstrainedExtensions(type);
         AssertNullableConstraints(type.GetMethod(nameof(ValidationExtensions.ToResult))!, MaybeNullable, MaybeNullable);
     }
 
     [Fact]
-    public void PresenceExtensions_is_root_static_and_declares_only_Presence_receiver_Traverse_with_notnull_payloads() {
+    public void PresenceExtensions_is_root_static_with_notnull_Traverse_payloads() {
         var type = typeof(PresenceExtensions);
         var traverse = type.GetMethod(nameof(PresenceExtensions.Traverse))!;
 
         type.Namespace.ShouldBe("Rezultat");
         (type.IsAbstract && type.IsSealed).ShouldBeTrue();
-        DeclaredMembers(type).ShouldBe(["Rezultat.Result`2[Rezultat.Presence`1[TResult],TError] Traverse[T,TResult,TError](Rezultat.Presence`1[T], System.Func`2[T,Rezultat.Result`2[TResult,TError]])"]);
         AssertUnconstrainedExtensions(type);
         AssertNullableConstraints(traverse, NotNull, NotNull, MaybeNullable);
     }
 
     [Fact]
-    public void ResultCollectionExtensions_is_static_and_declares_only_unconstrained_Traverse_and_Sequence() {
+    public void ResultCollectionExtensions_is_static_with_unconstrained_extensions_and_non_null_Sequence_array() {
         var type = typeof(ResultCollectionExtensions);
 
         (type.IsAbstract && type.IsSealed).ShouldBeTrue();
-        DeclaredMembers(type).ShouldBe([
-                "Rezultat.Result`2[TResult[],TError] Traverse[TSource,TResult,TError](System.Collections.Generic.IEnumerable`1[TSource], System.Func`2[TSource,Rezultat.Result`2[TResult,TError]])",
-                "Rezultat.Result`2[T[],TError] Sequence[T,TError](System.Collections.Generic.IEnumerable`1[Rezultat.Result`2[T,TError]])",
-            ]);
         AssertUnconstrainedExtensions(type);
         AssertNonNullArrayPayload(type.GetMethod(nameof(ResultCollectionExtensions.Sequence))!);
     }
 
     [Fact]
-    public void ResultQueryExtensions_is_static_and_declares_only_unconstrained_Select_and_SelectMany() {
+    public void ResultQueryExtensions_is_static_with_unconstrained_maybe_nullable_extensions() {
         var type = typeof(ResultQueryExtensions);
 
         (type.IsAbstract && type.IsSealed).ShouldBeTrue();
-        DeclaredMembers(type).ShouldBe([
-                "Rezultat.Result`2[TResult,TError] SelectMany[T,TNext,TResult,TError](Rezultat.Result`2[T,TError], System.Func`2[T,Rezultat.Result`2[TNext,TError]], System.Func`3[T,TNext,TResult])",
-                "Rezultat.Result`2[TResult,TError] Select[T,TResult,TError](Rezultat.Result`2[T,TError], System.Func`2[T,TResult])",
-            ]);
         AssertUnconstrainedExtensions(type);
         foreach (var method in type.GetMethods(DeclaredPublic)) {
             NullableFlag(method.GetGenericArguments()[0], method).ShouldBe(MaybeNullable);
@@ -125,15 +86,10 @@ public sealed class PublicSurfaceTests {
     }
 
     [Fact]
-    public void MaybeQueryExtensions_is_static_and_declares_only_unconstrained_Select_SelectMany_and_Where() {
+    public void MaybeQueryExtensions_is_static_with_unconstrained_maybe_nullable_extensions() {
         var type = typeof(MaybeQueryExtensions);
 
         (type.IsAbstract && type.IsSealed).ShouldBeTrue();
-        DeclaredMembers(type).ShouldBe([
-                "Rezultat.Maybe`1[TResult] SelectMany[T,TNext,TResult](Rezultat.Maybe`1[T], System.Func`2[T,Rezultat.Maybe`1[TNext]], System.Func`3[T,TNext,TResult])",
-                "Rezultat.Maybe`1[TResult] Select[T,TResult](Rezultat.Maybe`1[T], System.Func`2[T,TResult])",
-                "Rezultat.Maybe`1[T] Where[T](Rezultat.Maybe`1[T], System.Func`2[T,System.Boolean])",
-            ]);
         AssertUnconstrainedExtensions(type);
         foreach (var method in type.GetMethods(DeclaredPublic)) {
             NullableFlag(method.GetGenericArguments()[0], method).ShouldBe(MaybeNullable);
@@ -141,36 +97,18 @@ public sealed class PublicSurfaceTests {
     }
 
     [Fact]
-    public void MaybeExtensions_is_static_and_declares_only_unconstrained_Maybe_receiver_Traverse() {
+    public void MaybeExtensions_is_static_with_unconstrained_extensions() {
         var type = typeof(MaybeExtensions);
 
         (type.IsAbstract && type.IsSealed).ShouldBeTrue();
-        DeclaredMembers(type).ShouldBe(["Rezultat.Result`2[Rezultat.Maybe`1[TResult],TError] Traverse[T,TResult,TError](Rezultat.Maybe`1[T], System.Func`2[T,Rezultat.Result`2[TResult,TError]])"]);
         AssertUnconstrainedExtensions(type);
     }
 
     [Fact]
-    public void MaybeCollectionExtensions_is_static_and_declares_only_rfc_collection_extensions() {
+    public void MaybeCollectionExtensions_is_static_with_unconstrained_extensions() {
         var type = typeof(MaybeCollectionExtensions);
-        string[] expected =
-        [
-            "Rezultat.Maybe`1[T] ElementAtOrNone[T](System.Collections.Generic.IEnumerable`1[T], Int32)",
-            "Rezultat.Maybe`1[T] FirstOrNone[T](System.Collections.Generic.IEnumerable`1[T])",
-            "Rezultat.Maybe`1[T] FirstOrNone[T](System.Collections.Generic.IEnumerable`1[T], System.Func`2[T,System.Boolean])",
-            "Rezultat.Maybe`1[T] LastOrNone[T](System.Collections.Generic.IEnumerable`1[T])",
-            "Rezultat.Maybe`1[T] LastOrNone[T](System.Collections.Generic.IEnumerable`1[T], System.Func`2[T,System.Boolean])",
-            "Rezultat.Maybe`1[T] SingleOrNone[T](System.Collections.Generic.IEnumerable`1[T])",
-            "Rezultat.Maybe`1[T] SingleOrNone[T](System.Collections.Generic.IEnumerable`1[T], System.Func`2[T,System.Boolean])",
-            "Rezultat.Maybe`1[T[]] Sequence[T](System.Collections.Generic.IEnumerable`1[Rezultat.Maybe`1[T]])",
-            "Rezultat.Maybe`1[TResult[]] Traverse[TSource,TResult](System.Collections.Generic.IEnumerable`1[TSource], System.Func`2[TSource,Rezultat.Maybe`1[TResult]])",
-            "Rezultat.Maybe`1[TValue] GetOrNone[TKey,TValue](System.Collections.Generic.IDictionary`2[TKey,TValue], TKey)",
-            "Rezultat.Maybe`1[TValue] GetOrNone[TKey,TValue](System.Collections.Generic.IReadOnlyDictionary`2[TKey,TValue], TKey)",
-            "Rezultat.Result`2[Rezultat.Maybe`1[T],TError] AtMostOne[T,TError](System.Collections.Generic.IEnumerable`1[T], System.Func`1[TError])",
-            "System.Collections.Generic.IEnumerable`1[TResult] Choose[TSource,TResult](System.Collections.Generic.IEnumerable`1[TSource], System.Func`2[TSource,Rezultat.Maybe`1[TResult]])",
-        ];
 
         (type.IsAbstract && type.IsSealed).ShouldBeTrue();
-        DeclaredMembers(type).ShouldBe(expected.Order(StringComparer.Ordinal));
         AssertUnconstrainedExtensions(type);
     }
 
@@ -204,20 +142,7 @@ public sealed class PublicSurfaceTests {
     }
 
     [Fact]
-    public void Unit_declares_only_rfc_members() {
-        string[] expected =
-        [
-            "Boolean Equals(System.Object)",
-            "Boolean Equals(Rezultat.Unit)",
-            "Boolean op_Equality(Rezultat.Unit, Rezultat.Unit)",
-            "Boolean op_Inequality(Rezultat.Unit, Rezultat.Unit)",
-            "Int32 GetHashCode()",
-            "Rezultat.Unit Value",
-            "Rezultat.Unit get_Value()",
-            "System.String ToString()",
-        ];
-
-        DeclaredMembers(typeof(Unit)).ShouldBe(expected.Order(StringComparer.Ordinal));
+    public void Unit_is_a_read_only_equatable_struct() {
         typeof(Unit).GetInterfaces().ShouldBe([typeof(IEquatable<Unit>)]);
         typeof(Unit).GetCustomAttribute<System.Runtime.CompilerServices.IsReadOnlyAttribute>().ShouldNotBeNull();
     }
@@ -231,34 +156,7 @@ public sealed class PublicSurfaceTests {
     }
 
     [Fact]
-    public void Maybe_declares_only_rfc_members() {
-        string[] expected =
-        [
-            "Boolean Equals(Rezultat.Maybe`1[T])",
-            "Boolean Equals(System.Object)",
-            "Boolean IsSome",
-            "Boolean TryGetValue(T ByRef)",
-            "Boolean get_IsSome()",
-            "Boolean op_Equality(Rezultat.Maybe`1[T], Rezultat.Maybe`1[T])",
-            "Boolean op_Inequality(Rezultat.Maybe`1[T], Rezultat.Maybe`1[T])",
-            "Int32 GetHashCode()",
-            "Rezultat.Maybe`1[T] Filter(System.Func`2[T,System.Boolean])",
-            "Rezultat.Maybe`1[T] None",
-            "Rezultat.Maybe`1[T] OrElse(System.Func`1[Rezultat.Maybe`1[T]])",
-            "Rezultat.Maybe`1[T] Some(T)",
-            "Rezultat.Maybe`1[T] get_None()",
-            "Rezultat.Maybe`1[TResult] AndThen[TResult](System.Func`2[T,Rezultat.Maybe`1[TResult]])",
-            "Rezultat.Maybe`1[TResult] Map[TResult](System.Func`2[T,TResult])",
-            "Rezultat.Maybe`1[TResult] Zip[TOther,TResult](Rezultat.Maybe`1[TOther], System.Func`3[T,TOther,TResult])",
-            "Rezultat.Result`2[T,TError] ToResult[TError](TError)",
-            "Rezultat.Result`2[T,TError] ToResultElse[TError](System.Func`1[TError])",
-            "System.String ToString()",
-            "T ValueOr(T)",
-            "T ValueOrElse(System.Func`1[T])",
-            "TResult Match[TResult](System.Func`2[T,TResult], System.Func`1[TResult])",
-        ];
-
-        DeclaredMembers(typeof(Maybe<>)).ShouldBe(expected.Order(StringComparer.Ordinal));
+    public void Maybe_is_a_read_only_equatable_struct_without_constructors_or_constraints() {
         typeof(Maybe<>).GetGenericArguments()[0].GenericParameterAttributes.ShouldBe(GenericParameterAttributes.None);
         foreach (var argument in typeof(Maybe<>).GetMethods(DeclaredPublic).SelectMany(method => method.GetGenericArguments())) {
             argument.GenericParameterAttributes.ShouldBe(GenericParameterAttributes.None);
@@ -271,12 +169,11 @@ public sealed class PublicSurfaceTests {
     }
 
     [Fact]
-    public void Maybe_companion_is_static_and_declares_only_constrained_FromNullable() {
+    public void Maybe_companion_is_static_with_class_and_struct_constrained_FromNullable() {
         var type = typeof(Maybe);
         var overloads = type.GetMethods(DeclaredPublic).OrderBy(method => method.GetParameters()[0].ParameterType.IsGenericType).ToArray();
 
         (type.IsAbstract && type.IsSealed).ShouldBeTrue();
-        DeclaredMembers(type).ShouldBe(["Rezultat.Maybe`1[T] FromNullable[T](System.Nullable`1[T])", "Rezultat.Maybe`1[T] FromNullable[T](T)"]);
         overloads[0].GetGenericArguments()[0].GenericParameterAttributes.ShouldBe(GenericParameterAttributes.ReferenceTypeConstraint);
         overloads[1].GetGenericArguments()[0].GenericParameterAttributes.ShouldBe(GenericParameterAttributes.NotNullableValueTypeConstraint | GenericParameterAttributes.DefaultConstructorConstraint);
     }
@@ -299,35 +196,7 @@ public sealed class PublicSurfaceTests {
     }
 
     [Fact]
-    public void Presence_declares_only_rfc_members() {
-        string[] expected =
-        [
-            "Boolean Equals(Rezultat.Presence`1[T])",
-            "Boolean Equals(System.Object)",
-            "Boolean IsMissing",
-            "Boolean IsNull",
-            "Boolean IsValue",
-            "Boolean TryGetValue(T ByRef)",
-            "Boolean get_IsMissing()",
-            "Boolean get_IsNull()",
-            "Boolean get_IsValue()",
-            "Boolean op_Equality(Rezultat.Presence`1[T], Rezultat.Presence`1[T])",
-            "Boolean op_Inequality(Rezultat.Presence`1[T], Rezultat.Presence`1[T])",
-            "Int32 GetHashCode()",
-            "Rezultat.Presence`1[T] Missing",
-            "Rezultat.Presence`1[T] Null",
-            "Rezultat.Presence`1[T] Value(T)",
-            "Rezultat.Presence`1[T] get_Missing()",
-            "Rezultat.Presence`1[T] get_Null()",
-            "Rezultat.Presence`1[T] FilterToMissing(System.Func`2[T,System.Boolean])",
-            "Rezultat.Presence`1[T] FilterToNull(System.Func`2[T,System.Boolean])",
-            "Rezultat.Presence`1[TResult] AndThen[TResult](System.Func`2[T,Rezultat.Presence`1[TResult]])",
-            "Rezultat.Presence`1[TResult] Map[TResult](System.Func`2[T,TResult])",
-            "System.String ToString()",
-            "TResult Match[TResult](System.Func`2[T,TResult], System.Func`1[TResult], System.Func`1[TResult])",
-        ];
-
-        DeclaredMembers(typeof(Presence<>)).ShouldBe(expected.Order(StringComparer.Ordinal));
+    public void Presence_is_a_read_only_equatable_struct_without_constructors_or_constraints() {
         typeof(Presence<>).GetGenericArguments()[0].GenericParameterAttributes.ShouldBe(GenericParameterAttributes.None);
         typeof(Presence<int>).GetInterfaces().ShouldBe([typeof(IEquatable<Presence<int>>)]);
         typeof(Presence<>).IsValueType.ShouldBeTrue();
@@ -352,35 +221,7 @@ public sealed class PublicSurfaceTests {
     }
 
     [Fact]
-    public void Validation_declares_only_rfc_members() {
-        string[] expected =
-        [
-            "Boolean Equals(Rezultat.Validation`2[T,TIssue])",
-            "Boolean Equals(System.Object)",
-            "Boolean IsInitialized",
-            "Boolean IsValid",
-            "Boolean TryGetValue(T ByRef, System.Collections.Immutable.ImmutableArray`1[TIssue] ByRef)",
-            "Boolean get_IsInitialized()",
-            "Boolean get_IsValid()",
-            "Boolean op_Equality(Rezultat.Validation`2[T,TIssue], Rezultat.Validation`2[T,TIssue])",
-            "Boolean op_Inequality(Rezultat.Validation`2[T,TIssue], Rezultat.Validation`2[T,TIssue])",
-            "Int32 GetHashCode()",
-            "Rezultat.Validation`2[T,TIssue] Ensure(System.Func`2[T,System.Boolean], System.Func`2[T,TIssue])",
-            "Rezultat.Validation`2[T,TIssue] Invalid(TIssue)",
-            "Rezultat.Validation`2[T,TIssue] InvalidMany(System.Collections.Immutable.ImmutableArray`1[TIssue])",
-            "Rezultat.Validation`2[T,TIssue] Valid(T)",
-            "Rezultat.Validation`2[T,TNewIssue] MapIssues[TNewIssue](System.Func`2[TIssue,TNewIssue])",
-            "Rezultat.Validation`2[T,TNewIssue] OrElse[TNewIssue](System.Func`2[System.Collections.Immutable.ImmutableArray`1[TIssue],Rezultat.Validation`2[T,TNewIssue]])",
-            "Rezultat.Validation`2[TResult,TIssue] AndThen[TResult](System.Func`2[T,Rezultat.Validation`2[TResult,TIssue]])",
-            "Rezultat.Validation`2[TResult,TIssue] Map[TResult](System.Func`2[T,TResult])",
-            "Rezultat.Validation`2[TResult,TIssue] Zip[TB,TC,TD,TResult](Rezultat.Validation`2[TB,TIssue], Rezultat.Validation`2[TC,TIssue], Rezultat.Validation`2[TD,TIssue], System.Func`5[T,TB,TC,TD,TResult])",
-            "Rezultat.Validation`2[TResult,TIssue] Zip[TB,TC,TResult](Rezultat.Validation`2[TB,TIssue], Rezultat.Validation`2[TC,TIssue], System.Func`4[T,TB,TC,TResult])",
-            "Rezultat.Validation`2[TResult,TIssue] Zip[TOther,TResult](Rezultat.Validation`2[TOther,TIssue], System.Func`3[T,TOther,TResult])",
-            "System.String ToString()",
-            "TResult Match[TResult](System.Func`2[T,TResult], System.Func`2[System.Collections.Immutable.ImmutableArray`1[TIssue],TResult])",
-        ];
-
-        DeclaredMembers(typeof(Validation<,>)).ShouldBe(expected.Order(StringComparer.Ordinal));
+    public void Validation_is_a_read_only_equatable_struct_without_constructors_or_constraints() {
         foreach (var argument in typeof(Validation<,>).GetGenericArguments()) {
             argument.GenericParameterAttributes.ShouldBe(GenericParameterAttributes.None);
         }
@@ -403,17 +244,11 @@ public sealed class PublicSurfaceTests {
     }
 
     [Fact]
-    public void ValidationCollectionExtensions_is_static_and_declares_only_unconstrained_rfc_collection_extensions() {
+    public void ValidationCollectionExtensions_is_static_with_unconstrained_extensions_and_non_null_arrays() {
         var type = typeof(ValidationCollectionExtensions);
         var traverse = type.GetMethod(nameof(ValidationCollectionExtensions.Traverse))!;
 
         (type.IsAbstract && type.IsSealed).ShouldBeTrue();
-        DeclaredMembers(type).ShouldBe([
-                "Rezultat.Validation`2[Rezultat.Unit,TIssue] ValidateAll[T,TIssue](System.Collections.Generic.IEnumerable`1[Rezultat.Validation`2[T,TIssue]])",
-                "Rezultat.Validation`2[Rezultat.Unit,TIssue] ValidateAll[TSource,TValue,TIssue](System.Collections.Generic.IEnumerable`1[TSource], System.Func`2[TSource,Rezultat.Validation`2[TValue,TIssue]])",
-                "Rezultat.Validation`2[TResult[],TIssue] Traverse[TSource,TResult,TIssue](System.Collections.Generic.IEnumerable`1[TSource], System.Func`2[TSource,Rezultat.Validation`2[TResult,TIssue]])",
-                "Rezultat.Validation`2[T[],TIssue] Sequence[T,TIssue](System.Collections.Generic.IEnumerable`1[Rezultat.Validation`2[T,TIssue]])",
-            ]);
         AssertUnconstrainedExtensions(type);
         new NullabilityInfoContext().Create(traverse.ReturnParameter).GenericTypeArguments[0].ReadState.ShouldBe(NullabilityState.NotNull);
         AssertNonNullArrayPayload(type.GetMethod(nameof(ValidationCollectionExtensions.Sequence))!);
@@ -451,9 +286,4 @@ public sealed class PublicSurfaceTests {
         }
     }
 
-    private static string[] DeclaredMembers(Type type) =>
-        [.. type.GetMembers(DeclaredPublic)
-            .Where(member => member is not ConstructorInfo)
-            .Select(member => member.ToString()!)
-            .Order(StringComparer.Ordinal)];
 }
