@@ -97,6 +97,7 @@ failures += Witness("optimized Traverse releases its success prefix after the fi
 
 failures += ScalarCosts.Run();
 failures += CollectionQueryCosts.Run();
+failures += IssueTransferCosts.Run();
 
 Kernels.Consume();
 return failures == 0 ? 0 : 1;
