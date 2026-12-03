@@ -90,7 +90,7 @@ public static class ValidationCollectionExtensions {
         var firstIssues = default(ImmutableArray<TIssue>);
         ImmutableArray<TIssue>.Builder? accumulated = null;
         foreach (var item in source) {
-            var outcome = Observe(selector(item), ready);
+            var outcome = Observe(selector(item), ready, nameof(selector));
             if (outcome.TryGetValue(out var value, out var issues)) {
                 values?.Add(value);
             } else {
@@ -113,7 +113,7 @@ public static class ValidationCollectionExtensions {
         var firstIssues = default(ImmutableArray<TIssue>);
         ImmutableArray<TIssue>.Builder? accumulated = null;
         foreach (var item in source) {
-            if (!Observe(selector(item), ready).TryGetValue(out _, out var issues)) {
+            if (!Observe(selector(item), ready, nameof(selector)).TryGetValue(out _, out var issues)) {
                 Accumulate(ref firstIssues, ref accumulated, issues);
             }
         }
@@ -125,13 +125,13 @@ public static class ValidationCollectionExtensions {
         return Validation<Unit, TIssue>.InvalidMany(accumulated?.ToImmutable() ?? firstIssues);
     }
 
-    private static Validation<T, TIssue> Observe<T, TIssue>(Validation<T, TIssue> outcome, bool ready) {
+    private static Validation<T, TIssue> Observe<T, TIssue>(Validation<T, TIssue> outcome, bool ready, string selectorName) {
         if (!outcome.IsInitialized) {
             if (ready) {
                 ThrowHelper.ThrowUninitializedValidationElement();
             }
 
-            ThrowHelper.ThrowUninitializedReturnedValidation("selector");
+            ThrowHelper.ThrowUninitializedReturnedValidation(selectorName);
         }
 
         return outcome;

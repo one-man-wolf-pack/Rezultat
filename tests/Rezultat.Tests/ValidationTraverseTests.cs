@@ -86,6 +86,20 @@ public sealed class ValidationTraverseTests {
         (calls, source.MoveNextCalls, source.Disposals).ShouldBe((2, 2, 1));
     }
 
+    [Fact]
+    public void Uninitialized_guards_distinguish_ready_elements_from_selector_results() {
+        const string Element = "The sequence contains an uninitialized Validation; create it with Valid, Invalid or InvalidMany.";
+        const string Returned = "The Validation returned by selector is uninitialized; create it with Valid, Invalid or InvalidMany.";
+        Validation<int, string>[] ready = [Validation<int, string>.Invalid("first"), default];
+        int[] source = [0, 1];
+        static Validation<int, string> Selector(int value) => value == 0 ? Validation<int, string>.Invalid("first") : default;
+
+        Should.Throw<InvalidOperationException>(() => ready.Sequence()).Message.ShouldBe(Element);
+        Should.Throw<InvalidOperationException>(() => ready.ValidateAll()).Message.ShouldBe(Element);
+        Should.Throw<InvalidOperationException>(() => source.Traverse(Selector)).Message.ShouldBe(Returned);
+        Should.Throw<InvalidOperationException>(() => source.ValidateAll(Selector)).Message.ShouldBe(Returned);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
