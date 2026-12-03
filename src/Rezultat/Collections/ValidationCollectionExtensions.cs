@@ -103,7 +103,7 @@ public static class ValidationCollectionExtensions {
             return Validation<TResult[], TIssue>.Valid([.. values]);
         }
 
-        return Validation<TResult[], TIssue>.InvalidMany(accumulated?.ToImmutable() ?? firstIssues);
+        return Validation<TResult[], TIssue>.InvalidMany(accumulated?.DrainToImmutable() ?? firstIssues);
     }
 
     private static Validation<Unit, TIssue> ValidateAllCore<TSource, TValue, TIssue>(
@@ -122,7 +122,7 @@ public static class ValidationCollectionExtensions {
             return Validation<Unit, TIssue>.Valid(Unit.Value);
         }
 
-        return Validation<Unit, TIssue>.InvalidMany(accumulated?.ToImmutable() ?? firstIssues);
+        return Validation<Unit, TIssue>.InvalidMany(accumulated?.DrainToImmutable() ?? firstIssues);
     }
 
     private static Validation<T, TIssue> Observe<T, TIssue>(Validation<T, TIssue> outcome, bool ready, string selectorName) {

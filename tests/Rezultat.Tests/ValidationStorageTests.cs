@@ -71,15 +71,31 @@ public sealed class ValidationStorageTests {
         Backing(Issues(result)).ShouldBeSameAs(Backing(input));
     }
 
-    [Fact]
-    public void Traverse_with_several_invalids_freezes_one_new_buffer() {
-        ImmutableArray<string> first = ["a"];
-        ImmutableArray<string> second = ["b"];
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(5)]
+    public void Several_invalids_give_one_new_buffer_of_exactly_their_issues_in_every_collection_form(int invalids) {
+        // Two slices fill the builder's initial capacity exactly; later slices grow it past the issue count.
+        ImmutableArray<string?>[] inputs = [.. Enumerable.Range(0, invalids).Select(static index => ImmutableArray.Create<string?>("dup", null, $"{index}"))];
+        string?[] expected = [.. inputs.SelectMany(static input => input)];
+        var outcomes = inputs.Select(static input => Validation<int, string?>.InvalidMany(input)).ToArray();
 
-        var result = new[] { first, second }.Traverse(static issues => Validation<int, string>.InvalidMany(issues));
+        ImmutableArray<string?>[] results =
+        [
+            Issues(inputs.Traverse(static input => Validation<int, string?>.InvalidMany(input))),
+            Issues(outcomes.Sequence()),
+            Issues(outcomes.ValidateAll()),
+            Issues(inputs.ValidateAll(static input => Validation<int, string?>.InvalidMany(input))),
+        ];
 
-        Issues(result).ShouldBe(["a", "b"]);
-        Backing(Issues(result)).ShouldNotBeSameAs(Backing(first));
+        foreach (var issues in results) {
+            issues.ShouldBe(expected);
+            Backing(issues).Length.ShouldBe(expected.Length);
+            inputs.ShouldAllBe(input => !ReferenceEquals(Backing(input), Backing(issues)));
+        }
+
+        results.Select(static issues => Backing(issues)).Distinct(ReferenceEqualityComparer.Instance).Count().ShouldBe(results.Length);
     }
 
     [Fact]
