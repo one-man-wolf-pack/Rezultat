@@ -5,12 +5,32 @@ Three workflows run here:
 - `validate.yml` on every pull request to `main` and every push to `main`: `lint` (`just lint-workflows`),
   `qualify` (`just qualify linux-x64`) and `release-controls` (`just release-controls`), run directly on a Linux
   x64 runner with the SDK from `global.json`. It has read-only repository access and no secrets.
-- `release-please.yml` on pushes to `main`: keeps a release pull request that sets `version.txt` and `CHANGELOG.md`
-  to the next version, and creates the GitHub release with its `vX.Y.Z` tag when that pull request is merged.
+- `release-please.yml` on pushes to `main`: keeps a release pull request that sets `version.txt`, `CHANGELOG.md`
+  and the annotated installation versions of the READMEs to the next version, and creates the GitHub release with
+  its `vX.Y.Z` tag when that pull request is merged.
 - `release.yml` on a published, non-draft, non-prerelease GitHub release: checks the tag, its commit, `main`
-  ancestry, `version.txt` and a clean checkout; builds the three packages with `just release`, qualifies those
-  archives with the release clone's own lanes, attaches them with their records and `SHA256SUMS` to the release,
-  then pushes them to nuget.org with Trusted Publishing.
+  ancestry, `version.txt` and a clean checkout; runs `just check` on that commit; builds the three packages with
+  `just release`, qualifies those archives with the release clone's own lanes, attaches them with their records and
+  `SHA256SUMS` to the release, then pushes them to nuget.org with Trusted Publishing. A failed step stops the
+  `qualify` job, and nothing is attached or pushed. Only archives that the release build recorded and the lanes then
+  qualified may be issued; a `.nupkg` left on disk by a pack whose package validation failed is not a candidate.
+
+Packing `Rezultat` and `Rezultat.Testing.Xunit` runs the SDK's package validation against the issued package of
+`PackageValidationBaselineVersion` (`src/Directory.Build.props`), which the SDK downloads from nuget.org: a public
+member of the baseline that is missing or changed fails the pack. It compares the managed API only; it does not
+check behavior, nullable annotations, overload resolution in source or the analyzer, and it does not decide the
+version number. `just diamond`, part of `consumers`, also runs the public previous-version diamond: a library
+compiled against that issued `Rezultat`, downloaded from nuget.org with the SHA-256 recorded in `scripts/qualify.sh`,
+exchanges carriers with one compiled against the candidate. It runs when the candidate version is higher than the
+baseline, as on the release pull request; while `version.txt` still equals the baseline it reports
+`NOT APPLICABLE` with both versions. The check sits between the same-version case and the mixed restore, so it
+belongs to qualification, not to the build: `just release` of a version equal to the baseline still builds and
+records its archives, and the `consumers` lane of the release clone then fails on them, before they could be
+attached. A lower candidate version fails.
+A downloaded baseline with another SHA-256 stops the diamond. Record a new hash for the same version only after
+`dotnet nuget verify --all` accepts the download and its other entries equal the qualified archive of that version
+(see [Checking a published release](#checking-a-published-release)). Moving the baseline to another version changes
+`PackageValidationBaselineVersion` and its hash in `scripts/qualify.sh` in one change.
 
 Release automation (`release-please.yml` and `release.yml`) runs only while the repository variable
 `REZULTAT_RELEASE_AUTOMATION_ENABLED` is `true`. Validation always runs. The `canonical` job of `release.yml` refuses
@@ -58,7 +78,43 @@ with its first successful publish, which for this policy was `1.0.0`. Restart th
 lapses before its first publish.
 NuGet.org repository-signs the uploaded packages; no author-signing certificate is needed.
 
-## First stable release, in order
+## Commits and release notes
+
+release-please proposes the next version from the commits since the last release: `fix:` a patch, `feat:` a minor,
+`!` or a `BREAKING CHANGE:` footer a major. Use `fix:` and `feat:` for fixes and features a consumer of a package
+can see: its API, behavior, dependencies or packaged content. Build, test, CI and repository work uses `build:`,
+`test:`, `ci:` or `chore:`, and claims no product change. The prefix proposes a version; it does not prove that the
+change is compatible. Before merging a release pull request, compare its version with the actual change
+(`PublicAPI.*.txt` diffs, package validation, dependency changes) and read the `CHANGELOG.md` entry that becomes the
+release notes. Correct a wrong proposal with a commit, such as a missing `BREAKING CHANGE:` footer, not by editing
+`version.txt`.
+
+The installation lines of the READMEs listed as `extra-files` in `release-please-config.json` carry release-please
+markers (`x-release-please-version` on the line, or `x-release-please-start-version` and `x-release-please-end`
+around it), and release-please rewrites the version only there. Release notes, the first stable version, qualified
+hosts and other version facts in the READMEs are edited by hand when they change.
+
+## Checking a published release
+
+NuGet.org repository-signs every uploaded package, so a downloaded `.nupkg` differs from the attached one and has
+another SHA-256. Keep both hashes, for their different purposes: `SHA256SUMS` and the records name the qualified
+outgoing archives, the download hash names what nuget.org serves. As an anonymous consumer with an empty package
+cache, restore the three packages of the version from nuget.org only, then:
+
+```sh
+dotnet nuget verify --all <downloaded>.nupkg   # the nuget.org repository signature
+mkdir out in && unzip -q <attached>.nupkg -d out && unzip -q <downloaded>.nupkg -d in
+diff -r out in                                 # only "Only in in: .signature.p7s" may remain
+```
+
+Every entry of the downloaded package must equal the attached one byte for byte; the only addition is
+`.signature.p7s`. An independent rebuild of the same commit is not expected to give the same ZIP bytes; compare
+its entries the same way when needed. Also obtain the symbols and the Source Link sources of `Rezultat` and
+`Rezultat.Testing.Xunit`. Metadata or private access alone does not show that anonymous retrieval works.
+
+## First stable release, done, in order
+
+These steps issued `1.0.0` and remain as its record; the settings above stay as they were set.
 
 1. Check the release source on `main`: the accepted API is in `PublicAPI.Shipped.txt` of `Rezultat` and
    `Rezultat.Testing.Xunit` (their `PublicAPI.Unshipped.txt` are empty), the READMEs describe the first stable
@@ -74,11 +130,10 @@ NuGet.org repository-signs the uploaded packages; no author-signing certificate 
    Validate passes on it.
 6. Watch Release: `qualify`, `attach`, `canonical` and `publish` must all pass. The GitHub release then holds the
    archives, their records and `SHA256SUMS`, and nuget.org the three packages and two symbol packages.
-7. As an anonymous consumer, restore the packages, check `dotnet nuget verify --all` on the downloaded packages,
-   compare their contents with the release assets (the repository signature changes the archive hash), and
-   obtain symbols and Source Link sources.
-8. For the next release, enable the SDK's package validation against the published `1.0.0`
-   (`EnablePackageValidation` with `PackageValidationBaselineVersion` `1.0.0`).
+7. Check the published release as described above.
+
+Later releases need no setup: merge the release pull request after Validate passes on it, watch Release, then
+check the published release.
 
 Do not create test releases in this repository; rehearse in a separate private repository whose committed
 `RepositoryUrl` names that repository.
