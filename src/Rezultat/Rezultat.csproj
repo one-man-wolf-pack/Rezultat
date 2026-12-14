@@ -11,6 +11,8 @@
     <RootNamespace>Rezultat</RootNamespace>
     <Description>Result, Maybe, Presence, Validation and Unit outcome carriers with synchronous composition, Maybe/Result and Result/Validation bridges, explicit nullable adaptation, opt-in collection operations and opt-in Result/Maybe query syntax.</Description>
     <PackageTags>result;maybe;option;validation;error-handling</PackageTags>
+    <!-- Packing compares the public API of the assembly with the issued baseline package (src/Directory.Build.props). -->
+    <EnablePackageValidation>true</EnablePackageValidation>
   </PropertyGroup>
 
   <ItemGroup>

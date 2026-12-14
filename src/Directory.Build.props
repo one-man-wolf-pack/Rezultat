@@ -35,6 +35,9 @@
          commit with the agreed origin. -->
     <EnableSourceLink>false</EnableSourceLink>
     <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <!-- The issued stable package that projects with EnablePackageValidation compare against when packing; the SDK
+         downloads it from nuget.org. The public previous-version diamond (scripts/qualify.sh) reads the same value. -->
+    <PackageValidationBaselineVersion>1.0.0</PackageValidationBaselineVersion>
   </PropertyGroup>
 
   <!-- Packaged symbols must not carry physical checkout/home roots; Debug keeps physical paths

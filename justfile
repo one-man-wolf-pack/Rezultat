@@ -88,7 +88,7 @@ pack-bound commit: setup
 consumers: setup
     {{ qualify }} consumers
 
-[doc('Same-version reference diamond against the packed core only.')]
+[doc('Reference diamond: same-version case, then the public previous-version case against the issued baseline from nuget.org.')]
 [group('qualification')]
 diamond: setup
     {{ qualify }} diamond
