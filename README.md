@@ -27,9 +27,11 @@ page and on [nuget.org](https://www.nuget.org/packages/Rezultat). Source in this
 itself: release-please sets `version.txt` in its release pull request, and [.github/RELEASING.md](.github/RELEASING.md)
 describes the release steps. Packages built from a working tree are candidates and are never issued.
 
+<!-- x-release-please-start-version -->
 ```sh
 dotnet add package Rezultat --version 1.0.0
 ```
+<!-- x-release-please-end -->
 
 ```csharp
 using Rezultat;
