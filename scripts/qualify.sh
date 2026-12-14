@@ -14,6 +14,17 @@ issued_feed="${REZULTAT_LOCAL_FEED:-$HOME/.local/share/nuget/rezultat}"
 issued_core_version=0.8.0
 issued_core_sha256=4f2d6cdd7e84380515e559cdf42c2c14e8d9d357373b7d5e82e5c33389cc5469
 issued_core_assembly=0.8.0.0
+# The public previous-version diamond compiles one library against the issued stable baseline that package validation
+# also uses (PackageValidationBaselineVersion). Its archive is downloaded from nuget.org and must be the repository-
+# signed download recorded after that release; a re-signed or different file fails instead of standing in for it.
+# A new hash for the same version needs a passing NuGet signature check and its other entries equal to the qualified
+# archive; a new baseline version changes PackageValidationBaselineVersion and this entry in one change.
+public_baseline_sha256() {
+    case "$1" in
+        1.0.0) echo 0b8a51cd224639a2d9376302af810d97fb3037b1aa891b7c84d9b2ba5ff99c43 ;;
+        *) return 1 ;;
+    esac
+}
 . "$root/scripts/release-record.sh"
 
 export DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 TESTINGPLATFORM_TELEMETRY_OPTOUT=1
@@ -305,6 +316,55 @@ diamond() {
     mkdir -p "$issued"
     diamond_candidate
     diamond_case same-version "$candidate_sha" "$RezultatPackageVersion" "$feed" "$candidate_sha" "$candidate_assembly"
+    diamond_public
+}
+
+# Prints -1, 0 or 1 as the stable version $1 is lower than, equal to or higher than $2.
+version_order() {
+    local left right i
+    [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$2" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+        || { echo "FAIL '$1' and '$2' are not both MAJOR.MINOR.PATCH versions" >&2; return 1; }
+    IFS=. read -r -a left <<<"$1"
+    IFS=. read -r -a right <<<"$2"
+    for i in 0 1 2; do
+        ((10#${left[i]} < 10#${right[i]})) && { echo -1; return 0; }
+        ((10#${left[i]} > 10#${right[i]})) && { echo 1; return 0; }
+    done
+    echo 0
+}
+
+# Inventory stays compiled against the issued baseline from nuget.org while Orders and the app use the candidate.
+# An equal ID/version cannot name both archives in one restore graph, so applicability is decided before the mixed
+# restore: a lower candidate fails, an equal one is not applicable to an ordinary candidate and fails for source-bound
+# archives of a release clone.
+diamond_public() {
+    local issued="$qualification/diamond/issued" baseline order expected archive actual candidate_sha candidate_assembly
+    reset_package_cache
+    baseline="$(dotnet msbuild "$root/src/Rezultat" -getProperty:PackageValidationBaselineVersion)"
+    [[ -n "$baseline" ]] || { echo "FAIL public diamond: no PackageValidationBaselineVersion"; return 1; }
+    order="$(version_order "$RezultatPackageVersion" "$baseline")" || return 1
+    if [[ "$order" == -1 ]]; then
+        echo "FAIL public diamond: candidate Rezultat $RezultatPackageVersion is lower than the issued baseline $baseline"
+        return 1
+    elif [[ "$order" == 0 && -f "$feed/source-revision" ]]; then
+        echo "FAIL public diamond: release candidate Rezultat $RezultatPackageVersion must be higher than the issued baseline $baseline"
+        return 1
+    elif [[ "$order" == 0 ]]; then
+        echo "NOT APPLICABLE public previous-version diamond: candidate Rezultat $RezultatPackageVersion equals the issued baseline $baseline"
+        return 0
+    fi
+    expected="$(public_baseline_sha256 "$baseline")" \
+        || { echo "FAIL public diamond: no recorded nuget.org SHA-256 for the issued Rezultat $baseline"; return 1; }
+    rm -rf "$issued"
+    mkdir -p "$issued"
+    archive="$issued/Rezultat.$baseline.nupkg"
+    curl -fsSL -o "$archive" "https://api.nuget.org/v3-flatcontainer/rezultat/$baseline/rezultat.$baseline.nupkg" \
+        || { echo "FAIL public diamond: cannot download Rezultat $baseline from nuget.org"; return 1; }
+    actual="$(sha256sum "$archive" | cut -d' ' -f1)"
+    [[ "$actual" == "$expected" ]] \
+        || { echo "FAIL public diamond: nuget.org Rezultat $baseline has sha256 $actual, recorded $expected"; return 1; }
+    diamond_candidate
+    diamond_case public-previous "$candidate_sha" "$baseline" "$issued" "$expected" "${baseline%%.*}.0.0.0"
 }
 
 diamond_historical() {

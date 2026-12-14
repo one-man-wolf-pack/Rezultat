@@ -92,10 +92,11 @@ the earlier private `0.y.z` versions carry none, and their assembly version is t
   through Source Link were retrieved anonymously after publication and matched the release. That was a separate
   check after the release on macOS ARM64, not a step of the release workflow; generated sources are not retrievable.
 - The reference diamond (two separately packed libraries exchanging carriers in one app) is checked by `consumers`
-  and the release workflow for libraries built against the candidate version. `just diamond-historical` is a
-  separate local command, not part of `qualify` or the release workflow, that pairs a library built against the
-  private 0.8.0 with the candidate; its result is evidence for that run only, not a compatibility promise for
-  `0.y.z`. Other version pairs are not covered.
+  and the release workflow for libraries built against the candidate version and, when the candidate version is
+  higher than the issued baseline, with one library built against that baseline from nuget.org (currently `1.0.0`).
+  `just diamond-historical` is a separate local command, not part of `qualify` or the release workflow, that pairs a
+  library built against the private 0.8.0 with the candidate; its result is evidence for that run only, not a
+  compatibility promise for `0.y.z`. Other version pairs are not covered.
 - There is no general zero-allocation claim; `just alloc` measures selected operations in warmed
   Release.
 
@@ -162,7 +163,7 @@ just fmt                    # whitespace and Just formatting only
 just fix --diagnostics IDE0011   # supported style/analyzer repairs, optionally scoped; review the diff
 just pack                   # artifacts/package/release: Rezultat and Rezultat.Testing.Xunit .nupkg/.snupkg, Rezultat.Analyzers .nupkg
 just consumers              # package consumers, compiler controls, README examples and recipes, reference diamond, package inspection
-just diamond                # only the same-version reference diamond
+just diamond                # only the reference diamond: same-version and public previous-version cases
 just diamond-historical     # the mixed-version diamond with the private Rezultat 0.8.0 (see below); not in qualify
 just assertions             # assertion package consumers, xUnit v2/v3 runner scenarios, package inspection
 just analyzers              # RZT0001 corpus in all severity modes, downstream isolation, README, package inspection
@@ -204,7 +205,14 @@ stands alone), a trailing `// ID` anywhere on its line. Build logs are kept in `
 
 `diamond` packs `qualification/Diamond/Inventory` and `qualification/Diamond/Orders` separately and restores them as
 packages into `qualification/Diamond/App`, which passes `Result` and `Validation` values from one to the other, in a
-fresh package folder with both libraries built against the candidate; `consumers` runs it. `diamond-historical` runs
+fresh package folder with both libraries built against the candidate; `consumers` runs it. It then runs the public
+previous-version case: Inventory is built against the issued `Rezultat` of `PackageValidationBaselineVersion`
+(`src/Directory.Build.props`), downloaded from nuget.org and checked against the SHA-256 of that repository-signed
+download recorded in `scripts/qualify.sh`, while Orders and the app use the candidate. The baseline and the candidate
+cannot share one version in that graph, so the version check runs after the same-version case and before the mixed
+restore: an equal candidate prints `NOT APPLICABLE` with both versions, or fails when the lanes of a release clone
+qualify its source-bound archives, and a lower one fails. `just release` itself builds and records the archives of
+an equal version; only their later qualification rejects them. `diamond-historical` runs
 the same graph with Inventory built against the issued `Rezultat` 0.8.0 while Orders and the app use the candidate.
 The 0.8.0 archive is read from the local feed (`REZULTAT_LOCAL_FEED`, default below; `linux` mounts it read-only),
 must have the SHA-256 recorded at its issue and is copied into `artifacts/qualification/diamond`; without it the
