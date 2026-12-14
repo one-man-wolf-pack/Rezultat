@@ -2,7 +2,6 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-image="mcr.microsoft.com/dotnet/sdk:10.0.403-noble-aot"
 issued_feed="${REZULTAT_LOCAL_FEED:-$HOME/.local/share/nuget/rezultat}"
 host_output="$root/artifacts/linux-arm64"
 scope_prefix=nuget-volume-
@@ -31,6 +30,11 @@ if [[ "${1:-}" == --remove-caches ]]; then
     done
     exit 0
 fi
+
+# global.json owns the SDK version; the image carries that SDK, so its tag is read from there, not pinned here.
+sdk="$(sed -nE 's/^[[:space:]]*"version":[[:space:]]*"([^"]*)".*/\1/p' "$root/global.json")"
+[[ "$sdk" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "No exact SDK version in $root/global.json: '$sdk'" >&2; exit 1; }
+image="mcr.microsoft.com/dotnet/sdk:$sdk-noble-aot"
 
 engine="$(docker info --format '{{.OSType}}/{{.Architecture}}')"
 if [[ "$engine" != linux/aarch64 && "$engine" != linux/arm64 ]]; then

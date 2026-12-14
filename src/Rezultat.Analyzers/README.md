@@ -95,7 +95,7 @@ to this README.
 
 ## Supported hosts
 
-Qualified with the .NET SDK 10.0.403 command line (`dotnet build`) on Linux x64 with glibc; earlier checks also
+Qualified with the .NET SDK 10.0.405 command line (`dotnet build`) on Linux x64 with glibc; earlier checks also
 ran it on macOS ARM64 and Linux ARM64. The analyzer targets `netstandard2.0` and compiles against the Roslyn 4.14
 API. Other SDK versions, IDEs and their live analysis are not qualified.
 
