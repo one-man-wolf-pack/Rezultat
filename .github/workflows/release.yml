@@ -57,6 +57,10 @@ jobs:
           echo "$RELEASE_TAG is $head on main with version $version"
           echo "commit=$head" >>"$GITHUB_OUTPUT"
 
+      # The proved tag commit passes the same check as validation, here rather than by trusting a check of another run.
+      - name: Check the release source
+        run: just check
+
       - name: Build the source-bound packages and their records
         env:
           RELEASE_COMMIT: ${{ steps.source.outputs.commit }}
