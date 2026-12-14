@@ -342,15 +342,27 @@ xunit_v3_pair() {
     cp "$artifacts/obj/XunitV3Consumer/project.assets.json" "$qualification/assets/XunitV3Consumer-$version/"
 }
 
+# dotnet test takes its mode from the global.json of the working directory, and the repository one selects
+# Microsoft.Testing.Platform. The xUnit v2 projects run with VSTest from a directory whose global.json is the
+# repository one with only the runner changed, so the SDK version keeps its single owner.
+vstest_directory() {
+    local directory="$qualification/vstest" sdk
+    mkdir -p "$directory"
+    sed 's/"runner": "Microsoft.Testing.Platform"/"runner": "VSTest"/' "$root/global.json" >"$directory/global.json"
+    grep -q '"runner": "VSTest"' "$directory/global.json" \
+        || { echo "FAIL $root/global.json has no Microsoft.Testing.Platform runner to replace" >&2; return 1; }
+    sdk="$(cd "$directory" && dotnet --version)" || return 1
+    [[ "$sdk" == "$(cd "$root" && dotnet --version)" ]] || { echo "FAIL the VSTest directory resolves SDK $sdk" >&2; return 1; }
+    echo "$directory"
+}
+
 xunit_v2_pair() {
-    local project="$root/qualification/XunitV2Consumer" status=0 sdk
+    local project="$root/qualification/XunitV2Consumer" status=0 vstest
     local report="$qualification/runner-reports/v2"
-    # VSTest needs its own global.json: the repository one selects Microsoft.Testing.Platform mode.
-    sdk="$(cd "$project" && dotnet --version)"
-    [[ "$sdk" == "$(cd "$root" && dotnet --version)" ]] || { echo "FAIL XunitV2Consumer resolves SDK $sdk"; return 1; }
+    vstest="$(vstest_directory)" || return 1
     build_clean "$project"
     rm -rf "$report"
-    (cd "$project" && dotnet test -c Release --no-build --logger "trx;LogFileName=results.trx" \
+    (cd "$vstest" && dotnet test "$project" -c Release --no-build --logger "trx;LogFileName=results.trx" \
         --results-directory "$report") >"$report.log" 2>&1 || status=$?
     [[ $status -eq 1 ]] || { cat "$report.log"; echo "FAIL xunit v2: dotnet test exit $status, expected 1 (test failures)"; return 1; }
     dotnet run --project "$root/qualification/RunnerReports" -c Release --no-build -- \
@@ -383,16 +395,15 @@ readme_facts() {
     fi
 }
 
-# The same README snippets under xUnit v2 with VSTest; the project keeps its own global.json like XunitV2Consumer.
+# The same README snippets under xUnit v2 with VSTest, run like XunitV2Consumer.
 readme_facts_v2() {
-    local label="$1" project="$2" snippets="$3" status=0 sdk
+    local label="$1" project="$2" snippets="$3" status=0 vstest
     local report="$qualification/runner-reports/$label" facts total
-    sdk="$(cd "$project" && dotnet --version)"
-    [[ "$sdk" == "$(cd "$root" && dotnet --version)" ]] || { echo "FAIL $(basename "$project") resolves SDK $sdk"; return 1; }
+    vstest="$(vstest_directory)" || return 1
     compgen -G "$snippets/*.cs" >/dev/null || { echo "FAIL $label: no README input $snippets/*.cs"; return 1; }
     build_clean "$project" -p:SnippetDirectory="$snippets"
     rm -rf "$report"
-    (cd "$project" && dotnet test -c Release --no-build -p:SnippetDirectory="$snippets" \
+    (cd "$vstest" && dotnet test "$project" -c Release --no-build -p:SnippetDirectory="$snippets" \
         --logger "trx;LogFileName=results.trx" --results-directory "$report") || status=$?
     facts="$(cat "$snippets"/*.cs | grep -c '\[Fact\]' || true)"
     total="missing $report/results.trx"
@@ -454,8 +465,8 @@ analyzer_build() {
     shift 3
     while [[ $# -gt 0 && "$1" != -- ]]; do properties+=("$1"); shift; done
     shift
-    # SDK 10.0.403: the console logger prints each diagnostic twice even with NoSummary, which would fail the
-    # exactly-once check of AnalyzerReports. Return to the console log once it reports every diagnostic once.
+    # SDK 10.0.403 to 10.0.405: the console logger prints each diagnostic twice even with NoSummary, which would fail
+    # the exactly-once check of AnalyzerReports. Return to the console log once it reports every diagnostic once.
     dotnet build "$project" -c Release --no-incremental -tl:off -noconlog -flp:"logfile=$log;verbosity=minimal;NoSummary" \
         ${properties[@]+"${properties[@]}"} </dev/null >/dev/null 2>&1 || status=$?
     dotnet run --project "$root/qualification/AnalyzerReports" -c Release --no-build -- "$label" "$mode" "$status" "$log" "$@" \

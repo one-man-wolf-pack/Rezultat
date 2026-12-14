@@ -190,7 +190,7 @@
       "rezultat.testing.xunit": {
         "type": "Project",
         "dependencies": {
-          "Rezultat": "[0.8.3, )",
+          "Rezultat": "[1.0.0, )",
           "xunit.v3.assert": "[4.0.1, )"
         }
       },

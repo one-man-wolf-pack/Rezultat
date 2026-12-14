@@ -141,9 +141,10 @@ cache volume), which the lanes reset, and their resolved graphs are inspected.
 
 ## Prerequisites
 
-- .NET SDK pinned in `global.json`; tests use Microsoft.Testing.Platform mode of `dotnet test`. The xUnit v2
-  projects `qualification/XunitV2Consumer` and `qualification/AssertionReadmeExamplesV2` have their own
-  `global.json` with the same SDK and VSTest mode; keep the three SDK versions equal.
+- .NET SDK pinned in `global.json`, the only place that selects it: CI and the `just linux` image take it from there.
+  Tests use Microsoft.Testing.Platform mode of `dotnet test`; the `assertions` lane runs the xUnit v2 projects
+  `qualification/XunitV2Consumer` and `qualification/AssertionReadmeExamplesV2` in VSTest mode from
+  `artifacts/qualification/vstest`, whose `global.json` is the repository one with only the runner changed.
 - [Just](https://just.systems) for the commands below, plus Git and Bash. The release lane, `publish-local.sh` and
   the release controls also run `unzip`, `xmllint` and `sha256sum` on the host; the controls also need `zip`.
 - For `just publish linux-x64` on Linux, the Native AOT prerequisites (`clang` and `zlib1g-dev` on Ubuntu).
