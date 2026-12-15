@@ -187,3 +187,16 @@ ValidationEnsureNullablePredicateInput warning  CS8602
 ValidationEnsureNoNullableNarrowing    warning  CS8602
 RefLikeResultPayload                   error    CS9244
 RefStructEnumeratorMaybePayload        error    CS9244
+ResultValueOrImport                    warning  -
+ResultValueOrImport                    warning  -        12
+RootImportNoResultValueOr              error    CS1061
+ResultValueOrLegacyRecipe              warning  -
+ResultValueOrLegacyRecipe              warning  -        12
+ResultValueOrRecipeAmbiguity           error    CS0121
+ResultValueOrRecipeAmbiguity           error    CS0121   12
+ResultValueOrRecipeStaticOwner         warning  -
+ResultValueOrRecipeStaticOwner         warning  -        12
+ResultValueOrNullableFallback          warning  -
+ResultValueOrNullableResult            warning  CS8602
+ResultValueOrNullForNonNullable        warning  CS8603,CS8620
+ResultValueOrNullWidensPayload         warning  CS8620
