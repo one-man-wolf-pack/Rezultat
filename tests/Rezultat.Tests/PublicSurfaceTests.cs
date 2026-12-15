@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using Rezultat.Collections;
+using Rezultat.Fallbacks;
 using Rezultat.Linq;
 
 namespace Rezultat.Tests;
@@ -18,7 +19,8 @@ public sealed class PublicSurfaceTests {
 
         exported.ShouldBe([
                 "Rezultat.Collections.MaybeCollectionExtensions", "Rezultat.Collections.ResultCollectionExtensions",
-                "Rezultat.Collections.ValidationCollectionExtensions", "Rezultat.Linq.MaybeQueryExtensions", "Rezultat.Linq.ResultQueryExtensions",
+                "Rezultat.Collections.ValidationCollectionExtensions", "Rezultat.Fallbacks.ResultFallbackExtensions",
+                "Rezultat.Linq.MaybeQueryExtensions", "Rezultat.Linq.ResultQueryExtensions",
                 "Rezultat.Maybe", "Rezultat.MaybeExtensions", "Rezultat.Maybe`1",
                 "Rezultat.PresenceExtensions", "Rezultat.Presence`1", "Rezultat.ResultExtensions", "Rezultat.Result`2", "Rezultat.Unit",
                 "Rezultat.ValidationExtensions", "Rezultat.Validation`2",
@@ -42,6 +44,18 @@ public sealed class PublicSurfaceTests {
         (type.IsAbstract && type.IsSealed).ShouldBeTrue();
         AssertUnconstrainedExtensions(type);
         AssertNullableConstraints(type.GetMethod(nameof(ResultExtensions.ToValidation))!, MaybeNullable, MaybeNullable);
+    }
+
+    [Fact]
+    public void ResultFallbackExtensions_is_static_with_one_unconstrained_maybe_nullable_ValueOr() {
+        var type = typeof(ResultFallbackExtensions);
+
+        type.Namespace.ShouldBe("Rezultat.Fallbacks");
+        (type.IsAbstract && type.IsSealed).ShouldBeTrue();
+        AssertUnconstrainedExtensions(type);
+        var method = type.GetMethods(DeclaredPublic).ShouldHaveSingleItem();
+        method.Name.ShouldBe(nameof(ResultFallbackExtensions.ValueOr));
+        AssertNullableConstraints(method, MaybeNullable, MaybeNullable);
     }
 
     [Fact]

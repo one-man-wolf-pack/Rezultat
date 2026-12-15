@@ -60,9 +60,9 @@ Optional packages:
 - `Rezultat.Analyzers` ([README](src/Rezultat.Analyzers/README.md)): the `RZT0001` warning for a discarded `Result`
   or `Validation`, referenced per project with `PrivateAssets="all"`.
 
-This project publishes exactly these three packages. `Rezultat.Collections` and `Rezultat.Linq` are namespaces of the
-`Rezultat` package, not packages; a package ID that merely starts with `Rezultat` is not part of this project for that
-reason.
+This project publishes exactly these three packages. `Rezultat.Collections`, `Rezultat.Linq` and `Rezultat.Fallbacks`
+are namespaces of the `Rezultat` package, not packages; a package ID that merely starts with `Rezultat` is not part of
+this project for that reason.
 
 The package READMEs are the consumer contract; nothing else needs to be checked out to use the packages. Source:
 https://github.com/one-man-wolf-pack/Rezultat. Questions, bug reports and feature requests:

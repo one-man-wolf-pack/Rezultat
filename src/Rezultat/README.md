@@ -45,8 +45,8 @@ dotnet add package Rezultat
 discarded outcome (`Rezultat.Analyzers`) are separate optional packages; this package does not bring them.
 
 This project publishes exactly three packages: `Rezultat`, `Rezultat.Testing.Xunit` and `Rezultat.Analyzers`.
-`Rezultat.Collections` and `Rezultat.Linq` are namespaces inside this package, not packages: they need only a
-`using`. A package ID that merely starts with `Rezultat` is not part of this project for that reason.
+`Rezultat.Collections`, `Rezultat.Linq` and `Rezultat.Fallbacks` are namespaces inside this package, not packages:
+they need only a `using`. A package ID that merely starts with `Rezultat` is not part of this project for that reason.
 
 ## Quickstart
 
@@ -291,8 +291,10 @@ The carriers' own members need only `using Rezultat;`:
 | `ToMaybe`, `ToValidation` | Result | An Error becomes None, or Invalid with the error as its one issue |
 | `Traverse` | Maybe, Presence | Run a Result-returning step on the payload and return a `Result` of the carrier |
 
-Every carrier also has equality (`==`, `Equals`) and `ToString`. `Result` has no `ValueOr`; use `Match` or
-`TryGetValue`. `Presence` has no `Zip`. The extensions live in these static classes; the namespace is the import:
+Every carrier also has equality (`==`, `Equals`) and `ToString`. `Result` has no `ValueOrElse`, and its `ValueOr`
+needs `using Rezultat.Fallbacks;` (see [A ready value instead of an error](#a-ready-value-instead-of-an-error)); use
+`Match` or `TryGetValue` to compute a value. `Presence` has no `Zip`. The extensions live in these static classes;
+the namespace is the import:
 
 | Static class | Operations |
 | --- | --- |
@@ -305,6 +307,7 @@ Every carrier also has equality (`==`, `Equals`) and `ToString`. `Result` has no
 | `Rezultat.Collections.ValidationCollectionExtensions` | `Traverse` with a Validation selector, `Sequence`, `ValidateAll` |
 | `Rezultat.Linq.ResultQueryExtensions` | `Select`, `SelectMany` with a projection |
 | `Rezultat.Linq.MaybeQueryExtensions` | `Select`, `SelectMany` with a projection, `Where` |
+| `Rezultat.Fallbacks.ResultFallbackExtensions` | `ValueOr` over a `Result` |
 
 `OrElse`, `ValueOr`, `ValueOrElse`, `ToResultElse` and `MapIssues` at work:
 
@@ -328,6 +331,31 @@ Console.WriteLine(age);
 
 internal sealed record AgeIssue(string Text);
 ```
+
+### A ready value instead of an error
+
+`result.ValueOr(fallback)` needs `using Rezultat.Fallbacks;`. The operation was added after `1.0.0`: the `1.0.0`
+package does not have it, and a release that has it names it in its release notes. Ok returns its payload as it is,
+including `null` or `default`; Error returns `fallback` and drops the error. Use it only when the reason no longer
+matters. `fallback` is an ordinary argument, computed before the call also on Ok; an uninitialized `Result` throws
+`InvalidOperationException` as other extraction does. To compute a fallback only for an Error or from its reason,
+use `Match` or `TryGetValue`; for a fallback that is itself an outcome, use `OrElse`:
+
+```csharp
+using Rezultat;
+using Rezultat.Fallbacks;
+
+Result<int, string> Parse(string text) =>
+    int.TryParse(text, out var value) ? Result<int, string>.Ok(value) : Result<int, string>.Error($"not a number: {text}");
+
+Console.WriteLine(Parse("42").ValueOr(0));
+Console.WriteLine(Parse("many").ValueOr(0));
+Console.WriteLine(Parse("many").Match(static value => value, static error => error.Length));
+```
+
+Without `using Rezultat.Fallbacks;` a call `result.ValueOr(...)` keeps binding as before, for example to an extension
+method of your own with that name. With both imported and the same signature the call is ambiguous (CS0121); call
+`ResultFallbackExtensions.ValueOr(result, fallback)` or your own class by name.
 
 ## Recipes
 
