@@ -789,7 +789,7 @@ measure the path that matters to you.
 
 - Result and Maybe `Traverse` stop at the first failure; Validation `Traverse` visits every element and
   accumulates the issues. All three enumerate the source once. A non-empty result is a new array; an empty one
-  can be an empty array shared with other calls, so do not rely on its identity. `Choose` is lazy.
+  can be shared across calls, as in `1.0.0`. Avoid relying on the identity of an empty result. `Choose` is lazy.
 - A `Traverse` selector whose carrier type cannot be inferred, such as `null`, `default` or a throwing
   lambda with explicit type arguments, is ambiguous between the Result and Validation overloads. Use a typed
   selector or call the static class directly.
