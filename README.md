@@ -29,7 +29,7 @@ describes the release steps. Packages built from a working tree are candidates a
 
 <!-- x-release-please-start-version -->
 ```sh
-dotnet add package Rezultat --version 1.0.0
+dotnet add package Rezultat --version 1.1.0
 ```
 <!-- x-release-please-end -->
 
