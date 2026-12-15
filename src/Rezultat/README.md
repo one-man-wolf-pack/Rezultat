@@ -1021,10 +1021,13 @@ public sealed class RezultatShouldlyRecipeTests
 From `1.0.0` the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html), in one version line
 with `Rezultat.Testing.Xunit` and `Rezultat.Analyzers`: compatible fixes are patch releases, compatible additions
 minor releases, and an incompatible change of the public contract a new major version. The contract is the public
-source and binary API with its nullable annotations and the behavior this README documents: states, defaults and
-`null`, guards, evaluation, failures, dependencies and the limits above. It does not cover internal layout, hash
-codes across processes, performance or unqualified platforms. Correcting behavior that deviates from this README is
-a fix, not a break. The assembly version stays `1.0.0.0` for every `1.x` release as the chosen stable identity of
+source and binary API with its nullable annotations and the explicit promises of the README and XML documentation
+shipped with a release: states, defaults and `null`, guards, evaluation, failures, dependencies and the limits
+above. Examples and recipes show how to apply the contract; a further guarantee is always stated in explicit text.
+It does not cover internal layout, hash codes across processes, performance or unqualified platforms. An
+optimization keeps the promised accesses to the source, call order and failures. A departure from a shipped
+promise is not silently treated as a fix: it takes an explicit compatibility decision and is named in the release
+notes. The assembly version stays `1.0.0.0` for every `1.x` release as the chosen stable identity of
 the line; package and file versions name the release. .NET would also load a newer assembly version, and the
 fixed number does not detect an older DLL deployed in place of a newer one: that fails only when a missing
 member is used. The earlier private `0.y.z` versions carry no compatibility promise; their assembly version
