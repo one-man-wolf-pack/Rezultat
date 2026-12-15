@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Rezultat.Collections;
 
 namespace Rezultat.Tests;
@@ -180,5 +182,117 @@ public sealed class ResultTraverseTests {
 
         result.TryGetValue(out int[]? values, out _).ShouldBeTrue();
         values.ShouldBe([1, 2]);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(16)]
+    [InlineData(17)]
+    public void Array_traverse_preserves_order_and_call_count_across_small_buffer_boundary(int length) {
+        int[] source = [.. Enumerable.Range(0, length)];
+        var visited = new List<int>();
+
+        var result = source.Traverse(value => {
+            visited.Add(value);
+            return Result<int, string>.Ok(value * 3);
+        });
+
+        result.TryGetValue(out int[]? values, out _).ShouldBeTrue();
+        visited.ShouldBe(source);
+        values.ShouldBe([.. source.Select(static x => x * 3)]);
+    }
+
+    [Fact]
+    public void Array_traverse_handles_result_payload_size_at_and_above_64_bytes() {
+        Unsafe.SizeOf<Size64>().ShouldBe(64);
+        Unsafe.SizeOf<Size72>().ShouldBe(72);
+
+        int[] source = [1, 2, 3];
+
+        var atBoundary = source.Traverse(static i => Result<Size64, string>.Ok(new Size64(i)));
+        atBoundary.TryGetValue(out var values64, out _).ShouldBeTrue();
+        values64.Select(static x => x.A).ShouldBe([1L, 2L, 3L]);
+
+        var aboveBoundary = source.Traverse(static i => Result<Size72, string>.Ok(new Size72(i)));
+        aboveBoundary.TryGetValue(out var values72, out _).ShouldBeTrue();
+        values72.Select(static x => x.A).ShouldBe([1L, 2L, 3L]);
+    }
+
+    [Theory]
+    [InlineData(16, 0)]
+    [InlineData(16, 5)]
+    [InlineData(16, 15)]
+    [InlineData(1024, 0)]
+    [InlineData(1024, 5)]
+    public void Array_traverse_stops_at_first_error_in_small_and_large_arrays(int length, int failIndex) {
+        int[] source = [.. Enumerable.Range(0, length)];
+        int calls = 0;
+
+        var result = source.Traverse(value => {
+            calls++;
+            return value == failIndex ? Result<int, int>.Error(value) : Result<int, int>.Ok(value);
+        });
+
+        result.ShouldBe(Result<int[], int>.Error(failIndex));
+        calls.ShouldBe(failIndex + 1);
+    }
+
+    [Fact]
+    public void Small_array_traverse_propagates_selector_exception_and_rejects_uninitialized_result() {
+        int[] source = [1, 2, 3];
+        var thrown = new ProbeException("selector");
+        int calls = 0;
+
+        var observed = Should.Throw<ProbeException>(() => source.Traverse<int, int, string>(value => {
+            calls++;
+            return value == 2 ? throw thrown : Result<int, string>.Ok(value);
+        }));
+
+        observed.ShouldBeSameAs(thrown);
+        calls.ShouldBe(2);
+
+        calls = 0;
+        Should.Throw<InvalidOperationException>(() => source.Traverse(value => {
+            calls++;
+            return value == 2 ? default : Result<int, string>.Ok(value);
+        })).Message.ShouldBe("The Result returned by selector is uninitialized; create it with Ok or Error.");
+        calls.ShouldBe(2);
+    }
+
+    [Fact]
+    public void Small_array_traverse_returns_independent_non_empty_arrays() {
+        int[] source = [1, 2, 3];
+
+        source.Traverse(static x => Result<int, string>.Ok(x)).TryGetValue(out int[]? first, out _).ShouldBeTrue();
+        source.Traverse(static x => Result<int, string>.Ok(x)).TryGetValue(out int[]? second, out _).ShouldBeTrue();
+
+        second.ShouldNotBeSameAs(first);
+        first[0] = 99;
+        second.ShouldBe([1, 2, 3]);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly struct Size64(long a) {
+        public readonly long A = a;
+        public readonly long B = 0;
+        public readonly long C = 0;
+        public readonly long D = 0;
+        public readonly long E = 0;
+        public readonly long F = 0;
+        public readonly long G = 0;
+        public readonly long H = 0;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly struct Size72(long a) {
+        public readonly long A = a;
+        public readonly long B = 0;
+        public readonly long C = 0;
+        public readonly long D = 0;
+        public readonly long E = 0;
+        public readonly long F = 0;
+        public readonly long G = 0;
+        public readonly long H = 0;
+        public readonly long I = 0;
     }
 }
