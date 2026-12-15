@@ -1,1 +1,3 @@
 #nullable enable
+Rezultat.Fallbacks.ResultFallbackExtensions
+static Rezultat.Fallbacks.ResultFallbackExtensions.ValueOr<T, TError>(this Rezultat.Result<T, TError> result, T fallback) -> T
