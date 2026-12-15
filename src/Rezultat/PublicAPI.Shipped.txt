@@ -17,6 +17,7 @@ override Rezultat.Validation<T, TIssue>.ToString() -> string!
 Rezultat.Collections.MaybeCollectionExtensions
 Rezultat.Collections.ResultCollectionExtensions
 Rezultat.Collections.ValidationCollectionExtensions
+Rezultat.Fallbacks.ResultFallbackExtensions
 Rezultat.Linq.MaybeQueryExtensions
 Rezultat.Linq.ResultQueryExtensions
 Rezultat.Maybe
@@ -104,6 +105,7 @@ static Rezultat.Collections.ValidationCollectionExtensions.Sequence<T, TIssue>(t
 static Rezultat.Collections.ValidationCollectionExtensions.Traverse<TSource, TResult, TIssue>(this System.Collections.Generic.IEnumerable<TSource>! source, System.Func<TSource, Rezultat.Validation<TResult, TIssue>>! selector) -> Rezultat.Validation<TResult[]!, TIssue>
 static Rezultat.Collections.ValidationCollectionExtensions.ValidateAll<T, TIssue>(this System.Collections.Generic.IEnumerable<Rezultat.Validation<T, TIssue>>! source) -> Rezultat.Validation<Rezultat.Unit, TIssue>
 static Rezultat.Collections.ValidationCollectionExtensions.ValidateAll<TSource, TValue, TIssue>(this System.Collections.Generic.IEnumerable<TSource>! source, System.Func<TSource, Rezultat.Validation<TValue, TIssue>>! selector) -> Rezultat.Validation<Rezultat.Unit, TIssue>
+static Rezultat.Fallbacks.ResultFallbackExtensions.ValueOr<T, TError>(this Rezultat.Result<T, TError> result, T fallback) -> T
 static Rezultat.Linq.MaybeQueryExtensions.Select<T, TResult>(this Rezultat.Maybe<T> source, System.Func<T, TResult>! selector) -> Rezultat.Maybe<TResult>
 static Rezultat.Linq.MaybeQueryExtensions.SelectMany<T, TNext, TResult>(this Rezultat.Maybe<T> source, System.Func<T, Rezultat.Maybe<TNext>>! next, System.Func<T, TNext, TResult>! project) -> Rezultat.Maybe<TResult>
 static Rezultat.Linq.MaybeQueryExtensions.Where<T>(this Rezultat.Maybe<T> source, System.Func<T, bool>! predicate) -> Rezultat.Maybe<T>
