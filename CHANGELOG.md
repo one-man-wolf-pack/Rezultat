@@ -1,5 +1,38 @@
 # Changelog
 
+## [1.1.0](https://github.com/one-man-wolf-pack/Rezultat/compare/v1.0.0...v1.1.0) (2026-12-15)
+
+
+### Features
+
+* **core:** add opt-in Result.ValueOr with a ready fallback in Rezultat.Fallbacks ([ff364f5](https://github.com/one-man-wolf-pack/Rezultat/commit/ff364f53f90f57dd7f1d122aee434db4552d7747))
+
+
+### Bug Fixes
+
+* **analyzers:** keep null-conditional assignments and report direct function-pointer calls ([d37005c](https://github.com/one-man-wolf-pack/Rezultat/commit/d37005ca9bcd86137b863d0c8252d031c051ffd6))
+* **analyzers:** link RZT0001 to its README and document generated code and category ([fbe24d7](https://github.com/one-man-wolf-pack/Rezultat/commit/fbe24d7b285f37f640c7a0669064fc16330f575d))
+* **assertions:** make the README examples pass under xUnit v2 and v3 and run them in both ([1f17901](https://github.com/one-man-wolf-pack/Rezultat/commit/1f179014a600878c7f4b5c4ed0449f1b2796cb22))
+
+
+### Performance Improvements
+
+* **core:** drain the Validation collection issue builder instead of copying its exact buffer ([3086a80](https://github.com/one-man-wolf-pack/Rezultat/commit/3086a80a92e99c07e1897ba8bb32bf0f503076e7))
+* **core:** use a stack buffer for small-array Result.Traverse ([e9d87ee](https://github.com/one-man-wolf-pack/Rezultat/commit/e9d87ee6df5c1cb3699da2abcc147ed9bc6f2183))
+
+
+### Documentation
+
+* **core:** add an operation reference, recipes and error guidance and clarify carrier behavior ([ee0bdb8](https://github.com/one-man-wolf-pack/Rezultat/commit/ee0bdb87d54784437aa94ccd1fb8dca1366707a0))
+* **core:** clarify that Traverse and Sequence may return a shared empty array as in 1.0.0 ([f72db9e](https://github.com/one-man-wolf-pack/Rezultat/commit/f72db9e6c7b1462212d85cb85b44cffd2c75a83e))
+* **readme:** include shipped README and XML promises in the public contract ([5a42e38](https://github.com/one-man-wolf-pack/Rezultat/commit/5a42e38c723194a8bdf2757a27ab8463f82ebe1c))
+* update post-1.0.0 status, official packages and qualification notes ([e020877](https://github.com/one-man-wolf-pack/Rezultat/commit/e020877ccff30d00cdb33275873c88c5b91ddce7))
+
+
+### Code Refactoring
+
+* **core:** name the Validation collection selector guard with nameof and pin both guard texts ([272d8b9](https://github.com/one-man-wolf-pack/Rezultat/commit/272d8b9c4680a05e0e4fa2666ee452edbf76135a))
+
 ## 1.0.0 (2026-11-07)
 
 

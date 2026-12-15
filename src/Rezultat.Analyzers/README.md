@@ -7,7 +7,7 @@ method is covered regardless of its name or assembly. The package contains only 
 bring the `Rezultat` package, carriers or any runtime code.
 
 ```xml
-<PackageReference Include="Rezultat.Analyzers" Version="1.0.0" PrivateAssets="all" IncludeAssets="analyzers" /> <!-- x-release-please-version -->
+<PackageReference Include="Rezultat.Analyzers" Version="1.1.0" PrivateAssets="all" IncludeAssets="analyzers" /> <!-- x-release-please-version -->
 ```
 
 Add this reference to every project whose own source should be checked; a repository can put it into its

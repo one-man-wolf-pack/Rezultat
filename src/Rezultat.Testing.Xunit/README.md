@@ -5,7 +5,7 @@ branch and returns its active payload, so the test continues with ordinary frame
 payload. The package is optional: production code depends only on `Rezultat`.
 
 ```xml
-<PackageReference Include="Rezultat.Testing.Xunit" Version="1.0.0" /> <!-- x-release-please-version -->
+<PackageReference Include="Rezultat.Testing.Xunit" Version="1.1.0" /> <!-- x-release-please-version -->
 ```
 
 Add it to a test project. It brings the `Rezultat` package and the `xunit.v3.assert` runtime assembly;
