@@ -406,6 +406,8 @@ PackageConsumer.Legacy.LegacyRecipeConsumer.Run(checks);
 ReadyCollectionQueryConsumer.Run(checks);
 PackageConsumer.LegacyQuery.LegacyQueryConsumer.Run(checks);
 PackageConsumer.Migration.MigrationConsumer.Run(checks);
+PackageConsumer.Fallbacks.FallbackConsumer.Run(checks);
+PackageConsumer.LegacyFallback.LegacyFallbackConsumer.Run(checks);
 
 return checks.Complete();
 
